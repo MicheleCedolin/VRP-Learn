@@ -762,9 +762,11 @@
   /* ---- parameters ---------------------------------------------------------------------------------------------------
    * LITERATURE_PARAMS: the values of the cited papers (the defaults written in the code of each method).
    * TUNED_PARAMS: values found with irace (Lopez-Ibanez et al. 2016) for the seven methods whose compact variant was tuned
-   * in the accompanying study, on the reference C++ implementation with 28 training instances. A run uses the tuned values
-   * unless cfg.defaults === 'literature'; cfg.params overrides single values in both cases. The other methods have no tuned
-   * values here (the study tuned upgraded variants of them, which are not part of this engine). */
+   * in the accompanying study, on the reference C++ implementation with 28 training instances.
+   * STUDY_CONFIG: the set each method used in the main study (stages x1, x2 of the reference implementation): the tuned
+   * values where they beat the literature values on test instances, else the literature values (sisr, lns). A run uses
+   * this set unless cfg.defaults is 'literature' or 'tuned'; cfg.params overrides single values in every case. The other
+   * methods have no tuned values here (the study tuned upgraded variants of them, which are not part of this engine). */
   const LITERATURE_PARAMS = {
     sisr: { cbar: 10, lmax: 10, alpha: 0.01, blink: 0.01, t0: 0.45, tf: 0.0045 },
     ta: { th0: 0.05 }, rtr: { dev0: 0.02 }, grasp: { alpha: 0.2 }, lns: { qlo: 0.05, qhi: 0.2 },
@@ -777,8 +779,10 @@
     aco: { alpha: 3.5482, beta: 6.0817, rho: 0.2683, ants: 11 },
     pso: { w0: 0.7427, w1: 0.3096, c1: 1.2961, c2: 2.101, vmax: 0.197, swarm: 42 }
   };
+  const STUDY_CONFIG = { sisr: 'literature', ta: 'tuned', rtr: 'tuned', grasp: 'tuned', lns: 'literature', aco: 'tuned', pso: 'tuned' };
   function paramsOf(cfg) {
-    const base = (cfg.defaults === 'literature' ? LITERATURE_PARAMS : TUNED_PARAMS)[cfg.mode || 'sisr'];
+    const m = cfg.mode || 'sisr', set = cfg.defaults || STUDY_CONFIG[m] || 'literature';
+    const base = (set === 'tuned' ? TUNED_PARAMS : LITERATURE_PARAMS)[m];
     return Object.assign({}, base, cfg.params);
   }
 
@@ -939,6 +943,6 @@
   }
 
   return { mulberry32, parseInstance, parseCordeau, parseVRPLIB, parseCSV, parseMatrixTable, checkMatrix, layoutFromMatrix, haversineKm, generate, finish, solCost, rCost, violations, savings, sweep, nearestNeighbour,
-    localSearch, neighbours, createSearch, createJob, commonStart, LITERATURE_PARAMS, TUNED_PARAMS, compileCustom, setCustom, copySol, OPS, PRESETS, excess, repairFleet, engines, METHODS: {},
+    localSearch, neighbours, createSearch, createJob, commonStart, LITERATURE_PARAMS, TUNED_PARAMS, STUDY_CONFIG, compileCustom, setCustom, copySol, OPS, PRESETS, excess, repairFleet, engines, METHODS: {},
     internals: { LS, rCost, solCost, excess, copySol, feasibleRoute, neighbours, localSearch, repairFleet, nearestDepot, mulberry32, load, now, PEN, EPS, INF, PRESETS, ruinRecreate } };
 });

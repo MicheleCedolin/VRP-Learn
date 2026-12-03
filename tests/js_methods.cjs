@@ -152,7 +152,13 @@ test('tuned parameters: the 21 values equal the final irace configurations, for 
   assert.deepStrictEqual(Object.keys(V.TUNED_PARAMS).sort(), ['aco', 'grasp', 'lns', 'pso', 'rtr', 'sisr', 'ta']);
   assert.strictEqual(Object.values(V.TUNED_PARAMS).reduce((u, p) => u + Object.keys(p).length, 0), 21);
   for (const m of Object.keys(V.TUNED_PARAMS)) assert.deepStrictEqual(Object.keys(V.LITERATURE_PARAMS[m]).sort(), Object.keys(V.TUNED_PARAMS[m]).sort(), m);
-  for (const [id, m] of Object.entries(V.METHODS)) assert.strictEqual(/tuned with irace/.test(m.params), id in V.TUNED_PARAMS, id + ' parameter text');
+  for (const [id, m] of Object.entries(V.METHODS)) assert.strictEqual(/tuned with irace/.test(m.params), V.STUDY_CONFIG[id] === 'tuned', id + ' parameter text');
+});
+
+test('study configuration: the set of each method equals the main study (stages x1, x2): tuned for ta, rtr, grasp, aco, pso; literature for sisr, lns', () => {
+  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).sort(), Object.keys(V.TUNED_PARAMS).sort());
+  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'tuned').sort(), ['aco', 'grasp', 'pso', 'rtr', 'ta']);
+  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'literature').sort(), ['lns', 'sisr']);
 });
 
 test('tuned parameters: defaults "literature" reproduces the results from before the change; other methods are unchanged', () => {
@@ -164,7 +170,7 @@ test('tuned parameters: defaults "literature" reproduces the results from before
       const pop = ['ga', 'aco', 'grasppr', 'scatter', 'brkga', 'pso', 'de', 'grasp', 'msls'].includes(m);
       const run = extra => { const S = V.createSearch(I, init, Object.assign({ mode: m, iters: pop ? 25 : 2500, seed: 7, ops: V.PRESETS.full, k: 12 }, extra)); S.step(1e9); assert.deepStrictEqual(V.violations(I, S.best), [], name + ' ' + m); return S.bestCost; };
       assert.strictEqual(run({ defaults: 'literature' }), fx[name][m], name + ' ' + m + ' with literature parameters');
-      if (!(m in V.TUNED_PARAMS)) assert.strictEqual(run({}), fx[name][m], name + ' ' + m + ' has no tuned values and must not change');
+      if (V.STUDY_CONFIG[m] !== 'tuned') assert.strictEqual(run({}), fx[name][m], name + ' ' + m + ' runs with the literature values and must not change');
       else assert.strictEqual(run({ params: V.LITERATURE_PARAMS[m] }), fx[name][m], name + ' ' + m + ' with the literature values passed as params');
     }
   }
@@ -173,10 +179,10 @@ test('tuned parameters: defaults "literature" reproduces the results from before
 test('tuned parameters: SISR reads its parameters, and every tuned method differs from its literature version', () => {
   const I = V.parseInstance(fs.readFileSync(path.join(__dirname, '..', 'docs', 'data', 'cvrp', 'CMT1.vrp'), 'utf8'), 'CMT1'), init = V.savings(I);
   const run = (m, extra, iters) => { const S = V.createSearch(I, init, Object.assign({ mode: m, iters, seed: 7, ops: V.PRESETS.full, k: 12 }, extra)); S.step(1e9); assert.deepStrictEqual(V.violations(I, S.best), []); return S.bestCost; };
-  const a = run('sisr', {}, 2500), b = run('sisr', { params: { cbar: 5, lmax: 5 } }, 2500), c = run('sisr', { params: { t0: 5, tf: 1 } }, 2500);
+  const a = run('sisr', { defaults: 'tuned' }, 2500), b = run('sisr', { params: { cbar: 5, lmax: 5 } }, 2500), c = run('sisr', { params: { t0: 5, tf: 1 } }, 2500);
   assert.ok(a !== b && a !== c && b !== c, 'cfg.params must change the SISR run');
-  assert.strictEqual(run('sisr', { params: V.TUNED_PARAMS.sisr }, 2500), a);
-  for (const m of Object.keys(V.TUNED_PARAMS)) { const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : 2500; assert.notStrictEqual(run(m, {}, it), run(m, { defaults: 'literature' }, it), m); }
+  assert.strictEqual(run('sisr', { defaults: 'literature', params: V.TUNED_PARAMS.sisr }, 2500), a);
+  for (const m of Object.keys(V.TUNED_PARAMS)) { const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : 2500; assert.notStrictEqual(run(m, { defaults: 'tuned' }, it), run(m, { defaults: 'literature' }, it), m); }
   assert.strictEqual(run('ils', {}, 300), run('ils', { defaults: 'literature' }, 300), 'ILS keeps its own constants');
   assert.ok(V.calibrate(I, 'sisr', 1) >= 20 && V.calibrate(I, 'sisr', 1, { defaults: 'literature' }) >= 20);
 });
