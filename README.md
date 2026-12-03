@@ -40,7 +40,7 @@ The mathematical models (CVRP and MDVRP), the family of variants, what changes w
 
 ## Scope and limits
 
-The solver is an educational implementation. It is written from the cited papers in a compact form. Five methods (threshold accepting, record-to-record travel, GRASP, ant colony and particle swarm) run with parameters tuned with irace (López-Ibáñez et al., 2016) on the reference C++ implementation; the other methods, including SISR-style ruin and recreate and large neighbourhood search, whose tuned values were not better on test instances, use the parameter values of the cited papers, as in the accompanying study. It does not aim to reproduce published results; for large instances or benchmark-quality solutions use a specialised solver such as HGS-CVRP, PyVRP or FILO (links in the Learn guide). Best-known values are shown only where they could be checked against a published table.
+The solver is an educational implementation. It is written from the cited papers. Every method has a compact variant; the upgraded variants of the accompanying study (suffix -f in the method list, for example the iterated local search ILS-RVND) are being added next to them. Each method runs with the parameter set it had in the study: the values tuned with irace (López-Ibáñez et al., 2016) on the reference C++ implementation where they were better on test instances, the values of the cited papers otherwise; the method catalogue of the Learn guide marks the tuned ones. It does not aim to reproduce published results; for large instances or benchmark-quality solutions use a specialised solver such as HGS-CVRP, PyVRP or FILO (links in the Learn guide). Best-known values are shown only where they could be checked against a published table.
 
 ## Repository
 
