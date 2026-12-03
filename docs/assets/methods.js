@@ -11,8 +11,8 @@
  *   population   ga  aco  grasppr  scatter
  *   random-key   brkga  pso  de  rkrs               (keys -> priorities -> giant tours -> optimal split)
  *   (sisr and ils live in vrp.js)
- * All are teaching-grade, written from the cited literature. Seven of them (sisr, ta, rtr, grasp, lns, aco, pso) run with
- * parameters tuned with irace (VRP.TUNED_PARAMS in vrp.js); the others use the values of the cited papers.
+ * All are teaching-grade, written from the cited literature. Five of them (ta, rtr, grasp, aco, pso) run with parameters
+ * tuned with irace (VRP.TUNED_PARAMS, VRP.STUDY_CONFIG in vrp.js), as in the main study; the others use the values of the cited papers.
  * Operators work on the same solution model as the local search of vrp.js (any depot may serve any customer).
  */
 (function (root, factory) {
@@ -695,7 +695,7 @@
   /* ================================================================== catalogue (used by the Solver and checked by the tests) */
   const G = { A: 'Trajectory methods', B: 'Multi-start', C: 'Destroy & repair', D: 'Population & elite pool', E: 'Random-key search' };
   const META = [
-    ['sisr', 'C', 'Ruin & recreate + SA (SISR-style)', 'one ruin-and-recreate step', 'Removes adjacent strings of customers from a few routes (Christiaens & Vanden Berghe), reinserts them with a blink-greedy rule and accepts by simulated annealing.', 'mean removed customers 17.0, string length up to 17, split depth 0.0024, blink rate 0.025, temperature 1.26 -> 0.0103 (x mean edge) (tuned with irace)', ['christiaens2020']],
+    ['sisr', 'C', 'Ruin & recreate + SA (SISR-style)', 'one ruin-and-recreate step', 'Removes adjacent strings of customers from a few routes (Christiaens & Vanden Berghe), reinserts them with a blink-greedy rule and accepts by simulated annealing.', 'mean removed customers 10, string length up to 10, split depth 0.01, blink rate 0.01, temperature 0.45 -> 0.0045 (x mean edge)', ['christiaens2020']],
     ['ils', 'A', 'Iterated local search', 'one perturbation + local search', 'Perturbs the incumbent by ruin & recreate, repairs it with the local-search operators selected below and keeps it if it is not worse.', 'operators, granular size k', ['lourenco2003']],
     ['sa', 'A', 'Simulated annealing', 'one random move', 'Random relocate / Or-opt / swap / 2-opt / 2-opt* / new-route moves; a worse move is accepted with probability exp(-delta/T), T cooled geometrically in 3 cycles with reheating.', 't0 = 0.1, tf = 0.002 (x mean edge), 3 cycles, reheat 0.5', ['kirkpatrick1983', 'osman1993']],
     ['ta', 'A', 'Threshold accepting', 'one random move', 'Accepts every random move whose cost increase stays below a threshold that shrinks linearly to zero: deterministic, no random acceptance draw.', 'initial threshold 0.589 x mean edge (tuned with irace)', ['dueck1990', 'tarantilis2002']],
@@ -705,7 +705,7 @@
     ['grasp', 'B', 'GRASP', 'one construction + local search', 'Randomised nearest-neighbour construction (restricted candidate list of the best 20 %) followed by the local search, repeated.', 'alpha = 0.056 (tuned with irace)', ['feo1995', 'prins2006']],
     ['msls', 'B', 'Multi-start local search', 'one random decode + local search', 'Local search from solutions decoded from random priority keys (optimal split), repeated.', 'none', ['marti2013', 'prins2004']],
     ['alns', 'C', 'Adaptive large neighbourhood search', 'one destroy + repair', 'Random, worst and related (Shaw) removal with greedy and regret-2 insertion, chosen by roulette wheel; weights adapted every 100 iterations; annealing acceptance.', 'removal 5-20 % of n, segment 100, reaction 0.1, scores 33/9/3', ['ropke2006', 'pisinger2007']],
-    ['lns', 'C', 'Large neighbourhood search', 'one destroy + repair', 'The same destroy and repair operators as ALNS chosen uniformly at random; only non-worsening solutions are accepted.', 'removal 14-25 % of n (tuned with irace)', ['shaw1998']],
+    ['lns', 'C', 'Large neighbourhood search', 'one destroy + repair', 'The same destroy and repair operators as ALNS chosen uniformly at random; only non-worsening solutions are accepted.', 'removal 5-20 % of n', ['shaw1998']],
     ['ig', 'C', 'Iterated greedy (LNS variant)', 'one destroy + repair', 'A fixed large-neighbourhood search in the iterated-greedy style: removes 10 % random customers, reinserts them greedily (cheapest feasible insertion) and accepts within a small acceptance band.', 'removal 10 %, band 0.2 %', ['shaw1998', 'ruiz2007']],
     ['ga', 'D', 'Memetic genetic algorithm', 'one child', 'Giant-tour chromosomes (+ depot genes), binary tournament, order crossover, optimal split decoding, local search on every child; steady-state replacement of the worst.', 'population 20, mutation 10 %', ['prins2004', 'vidal2012']],
     ['aco', 'D', 'Ant colony (MAX-MIN)', 'one ant + local search', 'Ants build routes by probabilistic nearest-neighbour steps weighted by pheromone and 1/distance, then the local search; the colony best (every 5th cycle the global best) reinforces its arcs.', '11 ants, alpha 3.55, beta 6.08, rho 0.268 (tuned with irace)', ['bullnheimer1999', 'stutzle2000']],
@@ -731,7 +731,7 @@
     sorensen2013: 'Sörensen & Schittekat (2013)', russell2006: 'Russell & Chiang (2006)', teoh2015: 'Teoh, Ponnambalam & Kanagaraj (2015)',
   };
   /* the reference-set size etc. are fixed in the code above; the numbers in `params` are the values a run uses: tuned values for the
-   * seven methods of VRP.TUNED_PARAMS, the values of the cited papers for the others */
+   * five methods whose VRP.STUDY_CONFIG is 'tuned', the values of the cited papers for the others */
 
   /* iterations that make one run of `id` take about `seconds` of compute on instance I: times a short probe run of the real method (which also
    * covers the start-up cost of population methods).  Used for equal-time budgets; the probe is deterministic in everything but the clock. */
