@@ -10,7 +10,7 @@ const test = (name, fn) => { fn(); passed++; console.log('[ ok ] ' + name); };
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 const IDS = Object.keys(V.METHODS);
 
-const FULL = ['ils-f', 'sa-f', 'vns-f', 'ig-f'];
+const FULL = ['ils-f', 'sa-f', 'vns-f', 'ig-f', 'grasppr-f', 'scatter-f', 'brkga-f', 'de-f', 'alns-f'];
 test('catalogue: 20 compact methods and the upgraded variants, every engine documented, every field present', () => {
   assert.strictEqual(IDS.filter(id => !id.endsWith('-f')).length, 20);
   assert.deepStrictEqual(IDS.filter(id => id.endsWith('-f')).sort(), FULL.slice().sort());
@@ -25,7 +25,7 @@ test('catalogue: 20 compact methods and the upgraded variants, every engine docu
 });
 
 const smallCvrp = V.generate(30, 1, 11, { routeSize: 6 }), smallMd = V.generate(36, 3, 12, { routeSize: 6 }), smallClu = V.generate(30, 2, 13, { routeSize: 5, clustered: true });
-const ITERS = { sisr: 1500, ils: 20, sa: 6000, ta: 6000, rtr: 6000, tabu: 800, vns: 25, grasp: 6, msls: 6, alns: 150, lns: 150, ig: 200, ga: 40, aco: 25, grasppr: 8, scatter: 30, brkga: 150, pso: 150, de: 150, rkrs: 150, 'ils-f': 10, 'sa-f': 20000, 'vns-f': 25, 'ig-f': 60 };
+const ITERS = { sisr: 1500, ils: 20, sa: 6000, ta: 6000, rtr: 6000, tabu: 800, vns: 25, grasp: 6, msls: 6, alns: 150, lns: 150, ig: 200, ga: 40, aco: 25, grasppr: 8, scatter: 30, brkga: 150, pso: 150, de: 150, rkrs: 150, 'ils-f': 10, 'sa-f': 20000, 'vns-f': 25, 'ig-f': 60, 'grasppr-f': 8, 'scatter-f': 20, 'brkga-f': 40, 'de-f': 40, 'alns-f': 150 };
 const make = (J, id, seed, extra) => V.createSearch(J, V.savings(J), Object.assign({ mode: id, iters: ITERS[id], seed, ops: V.PRESETS.full, k: 12 }, extra));
 const runAll = S => { while (!S.step(7)); return S; };
 
@@ -139,7 +139,7 @@ const file = path.join(root, 'docs', 'data', 'cvrp', 'X-n101-k25.vrp');
 if (!fs.existsSync(file)) { console.log('SKIP: docs/data/cvrp/X-n101-k25.vrp missing'); console.log(passed + ' passed, benchmark tests skipped'); process.exit(77); }
 test('X-n101-k25: every method is feasible, improves on savings, and none goes below the best-known value', () => {
   const X = V.parseInstance(fs.readFileSync(file, 'utf8'), 'X-n101-k25'), init = V.savings(X), c0 = V.solCost(X, init), bks = 27591;
-  const iters = { sisr: 6000, ils: 40, sa: 150000, ta: 150000, rtr: 150000, tabu: 8000, vns: 30, grasp: 400, msls: 25, alns: 600, lns: 600, ig: 1500, ga: 40, aco: 40, grasppr: 12, scatter: 30, brkga: 600, pso: 600, de: 600, rkrs: 600, 'ils-f': 20, 'sa-f': 150000, 'vns-f': 30, 'ig-f': 100 };
+  const iters = { sisr: 6000, ils: 40, sa: 150000, ta: 150000, rtr: 150000, tabu: 8000, vns: 30, grasp: 400, msls: 25, alns: 600, lns: 600, ig: 1500, ga: 40, aco: 40, grasppr: 12, scatter: 30, brkga: 600, pso: 600, de: 600, rkrs: 600, 'ils-f': 20, 'sa-f': 150000, 'vns-f': 30, 'ig-f': 100, 'grasppr-f': 12, 'scatter-f': 30, 'brkga-f': 60, 'de-f': 60, 'alns-f': 600 };
   for (const id of IDS) {
     const S = V.createSearch(X, init, { mode: id, iters: iters[id], seed: 1, ops: V.PRESETS.full, k: 12 }); while (!S.step(50));
     assert.deepStrictEqual(V.violations(X, S.best), [], id); assert.ok(S.bestCost >= bks - 0.5, id + ' below BKS'); assert.ok(S.bestCost <= c0 + 1e-6, id);
@@ -158,7 +158,7 @@ test('tuned parameters: the values equal the final irace configurations of the r
 
 test('study configuration: the set of each method equals the main study (stages x1, x2): literature for sisr, lns, vns-f; tuned for the others', () => {
   assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).sort(), Object.keys(V.TUNED_PARAMS).sort());
-  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'tuned').sort(), ['aco', 'grasp', 'ig-f', 'ils-f', 'pso', 'rtr', 'sa-f', 'ta']);
+  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'tuned').sort(), ['aco', 'alns-f', 'brkga-f', 'de-f', 'grasp', 'grasppr-f', 'ig-f', 'ils-f', 'pso', 'rtr', 'sa-f', 'scatter-f', 'ta']);
   assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'literature').sort(), ['lns', 'sisr', 'vns-f']);
 });
 
@@ -183,7 +183,11 @@ test('tuned parameters: SISR reads its parameters, and every tuned method differ
   const a = run('sisr', { defaults: 'tuned' }, 2500), b = run('sisr', { params: { cbar: 5, lmax: 5 } }, 2500), c = run('sisr', { params: { t0: 5, tf: 1 } }, 2500);
   assert.ok(a !== b && a !== c && b !== c, 'cfg.params must change the SISR run');
   assert.strictEqual(run('sisr', { defaults: 'literature', params: V.TUNED_PARAMS.sisr }, 2500), a);
-  for (const m of Object.keys(V.TUNED_PARAMS)) { const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : m.endsWith('-f') ? ITERS[m] * 4 : 2500; assert.notStrictEqual(run(m, { defaults: 'tuned' }, it), run(m, { defaults: 'literature' }, it), m); }
+  const trace = (m, extra, iters) => { const S = V.createSearch(I, init, Object.assign({ mode: m, iters, seed: 7, ops: V.PRESETS.full, k: 12 }, extra)); S.step(1e9); return JSON.stringify(S.hist.map(p => p.slice(0, 2))); };
+  for (const m of Object.keys(V.TUNED_PARAMS)) {
+    if (m.endsWith('-f')) { const k = m === 'scatter-f' ? 200 : ITERS[m] * 4; assert.notStrictEqual(trace(m, { defaults: 'tuned' }, k), trace(m, { defaults: 'literature' }, k), m); continue; }      // small instance: compare the search trajectories
+    const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : 2500; assert.notStrictEqual(run(m, { defaults: 'tuned' }, it), run(m, { defaults: 'literature' }, it), m);
+  }
   assert.strictEqual(run('ils', {}, 300), run('ils', { defaults: 'literature' }, 300), 'ILS keeps its own constants');
   assert.ok(V.calibrate(I, 'sisr', 1) >= 20 && V.calibrate(I, 'sisr', 1, { defaults: 'literature' }) >= 20);
 });
