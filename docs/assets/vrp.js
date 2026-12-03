@@ -541,7 +541,7 @@
             const lo = Math.min(i, j), hi = Math.max(i, j);
             if (hi - lo >= 2) { const na = an.slice(0, lo + 1).concat(an.slice(lo + 1, hi + 1).reverse(), an.slice(hi + 1)); cons('twoopt', this.pair(ra, na, null, null), null, na, null); }
           }
-          const lens = []; if (ops.has('relocate')) lens.push(1); if (ops.has('oropt')) lens.push(2, 3);
+          const lens = []; if (ops.has('relocate') || ops.has('orintra')) lens.push(1); if (ops.has('oropt') || ops.has('orintra')) lens.push(2, 3);   // orintra: intra-route Or-opt only (upgraded variants)
           for (const l of lens) {
             if (i + l > LA || (j >= i && j < i + l)) continue;
             const seg = an.slice(i, i + l), rest = an.slice(0, i).concat(an.slice(i + l));
@@ -565,6 +565,11 @@
         if (ops.has('swap')) {
           const na = an.slice(), nb = bn.slice(); na[i] = v; nb[j] = u;
           cons('swap', this.pair(ra, na, rb, nb), rb, na, nb);
+        }
+        if (ops.has('swap2')) for (const [l1, l2] of [[1, 2], [2, 1], [2, 2]]) {   // swap(2,*): exchange of segments of 1-2 customers (upgraded variants)
+          if (i + l1 > LA || j + l2 > LB) continue;
+          const na = an.slice(0, i).concat(bn.slice(j, j + l2), an.slice(i + l1)), nb = bn.slice(0, j).concat(an.slice(i, i + l1), bn.slice(j + l2));
+          cons('swap2', this.pair(ra, na, rb, nb), rb, na, nb);
         }
         if (ops.has('twooptstar')) {
           let na = an.slice(0, i + 1).concat(bn.slice(j + 1)), nb = bn.slice(0, j + 1).concat(an.slice(i + 1));
@@ -771,15 +776,20 @@
     sisr: { cbar: 10, lmax: 10, alpha: 0.01, blink: 0.01, t0: 0.45, tf: 0.0045 },
     ta: { th0: 0.05 }, rtr: { dev0: 0.02 }, grasp: { alpha: 0.2 }, lns: { qlo: 0.05, qhi: 0.2 },
     aco: { alpha: 1, beta: 3, rho: 0.1, ants: 10 },
-    pso: { w0: 0.9, w1: 0.4, c1: 1.5, c2: 1.5, vmax: 0.5, swarm: 20 }
+    pso: { w0: 0.9, w1: 0.4, c1: 1.5, c2: 1.5, vmax: 0.5, swarm: 20 },
+    'ils-f': { pmin: 2, prange: 3, failfactor: 5, alpha: 0.3 }, 'sa-f': { resetfactor: 20, tfloor: 0.002 },
+    'vns-f': { kmax: 6, t0: 0.5 }, 'ig-f': { frac: 0.1, temp: 0.05 }
   };
   const TUNED_PARAMS = {
     sisr: { cbar: 17.026, lmax: 17, alpha: 0.0024, blink: 0.0249, t0: 1.2649, tf: 0.0103 },
     ta: { th0: 0.5893 }, rtr: { dev0: 0.0106 }, grasp: { alpha: 0.056 }, lns: { qlo: 0.1415, qhi: 0.2506 },
     aco: { alpha: 3.5482, beta: 6.0817, rho: 0.2683, ants: 11 },
-    pso: { w0: 0.7427, w1: 0.3096, c1: 1.2961, c2: 2.101, vmax: 0.197, swarm: 42 }
+    pso: { w0: 0.7427, w1: 0.3096, c1: 1.2961, c2: 2.101, vmax: 0.197, swarm: 42 },
+    'ils-f': { pmin: 2, prange: 47, failfactor: 12.67, alpha: 0.0011 }, 'sa-f': { resetfactor: 7.3221, tfloor: 0.0307 },
+    'vns-f': { kmax: 12, t0: 0.3128 }, 'ig-f': { frac: 0.1107, temp: 0.2143 }
   };
-  const STUDY_CONFIG = { sisr: 'literature', ta: 'tuned', rtr: 'tuned', grasp: 'tuned', lns: 'literature', aco: 'tuned', pso: 'tuned' };
+  const STUDY_CONFIG = { sisr: 'literature', ta: 'tuned', rtr: 'tuned', grasp: 'tuned', lns: 'literature', aco: 'tuned', pso: 'tuned',
+    'ils-f': 'tuned', 'sa-f': 'tuned', 'vns-f': 'literature', 'ig-f': 'tuned' };
   function paramsOf(cfg) {
     const m = cfg.mode || 'sisr', set = cfg.defaults || STUDY_CONFIG[m] || 'literature';
     const base = (set === 'tuned' ? TUNED_PARAMS : LITERATURE_PARAMS)[m];
