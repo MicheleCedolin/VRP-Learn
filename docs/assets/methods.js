@@ -11,8 +11,8 @@
  *   population   ga  aco  grasppr  scatter
  *   random-key   brkga  pso  de  rkrs               (keys -> priorities -> giant tours -> optimal split)
  *   (sisr and ils live in vrp.js)
- * All are teaching-grade, written from the cited literature. Five of them (ta, rtr, grasp, aco, pso) run with parameters
- * tuned with irace (VRP.TUNED_PARAMS, VRP.STUDY_CONFIG in vrp.js), as in the main study; the others use the values of the cited papers.
+ * All are teaching-grade, written from the cited literature. Each method runs with the parameter set it had in the main
+ * study (VRP.STUDY_CONFIG in vrp.js): irace values (VRP.TUNED_PARAMS) or the values of the cited papers.
  * Operators work on the same solution model as the local search of vrp.js (any depot may serve any customer).
  */
 (function (root, factory) {
@@ -267,7 +267,7 @@
   }
   const qRange = (I, lo, hi) => [Math.max(2, Math.ceil(lo * I.n)), Math.max(3, Math.min(60, Math.ceil(hi * I.n)))];
 
-  V.methodsInternals = { ctxOf, decodeKeys, decodeTour, giantTour, splitTour, graspConstruct, destroyRepair, DESTROY, REPAIR, shake, randomKeys, keyLen, orderCrossover, descend, opsFor, KINDS, KINDS_NEW, mkPart, rint, shuffle, qRange };
+  V.methodsInternals = { ctxOf, decodeKeys, decodeTour, giantTour, splitTour, graspConstruct, destroyRepair, DESTROY, REPAIR, shake, randomKeys, keyLen, orderCrossover, descend, opsFor, KINDS, KINDS_NEW, mkPart, compact, partSol, rint, shuffle, qRange };
     const M = V.methodsInternals;
 
   /* ================================================================== trajectory methods */
@@ -415,6 +415,132 @@
     };
   };
 
+
+  /* ================================================================== upgraded variants (suffix -f), phase 1
+   * Ports of the upgraded variants of the reference C++ implementation (cpp/src/methods_full.inc of VRP-Learn-core), which the
+   * accompanying study compares.  They run on this engine's local search, so single runs differ from the C++ runs; the scheme,
+   * the parameters and their meaning are the same.  One iteration = the unit given in the catalogue. */
+  const lsCost = ls => { let c = 0; for (const R of ls.R) c += R.cost; return c; };
+  /* rvnd: randomised variable neighbourhood descent (Subramanian et al. 2010): shift(1,0), shift(2,0), swap(1,1), swap(2,*), 2-opt* (and the depot
+   * moves when there are several depots) in random order; a neighbourhood that does not improve leaves the list; after an improvement the
+   * intra-route search (2-opt, Or-opt) runs and every neighbourhood returns.  Operators switched off on the Solver page are left out. */
+  function rvnd(I, ctx, env, sol, dirty) {
+    const allow = new Set(M.opsFor(I, env.cfg)), rand = env.rand;
+    if (allow.has('swap')) allow.add('swap2'); if (allow.has('oropt')) allow.add('orintra');
+    const all = [['relocate'], ['relocate', 'oropt'], ['swap'], ['swap', 'swap2'], ['twooptstar']];
+    if (I.t > 1) all.push(['routedepot', 'depotswap']);
+    const ls = new LS(I, sol, ctx.nb), dl = dirty ? [...dirty] : undefined;
+    const run = ops => { const set = new Set(ops.filter(o => allow.has(o))); if (!set.size) return false; const b = lsCost(ls); ls.run(set, rand, dl); return lsCost(ls) < b - EPS; };
+    const intra = ['twoopt', 'orintra'];
+    run(intra);
+    let list = all.slice();
+    while (list.length) {
+      const k = rint(rand, list.length);
+      if (run(list[k])) { run(intra); list = all.slice(); } else list.splice(k, 1);
+    }
+    return ls.solution();
+  }
+  /* ils-f: multi-start iterated local search in the scheme of ILS-RVND (Subramanian et al. 2010; Penna, Subramanian & Ochi 2013): perturbation by
+   * pmin + U{0..prange-1} random swap / shift moves + rvnd of the touched routes; only improvements of the start's incumbent are accepted; after
+   * n + failfactor x routes failures a new start (randomised construction, restricted candidate list alpha + rvnd).  The set-partitioning phase is not included. */
+  E['ils-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ pmin: 2, prange: 3, failfactor: 5, alpha: 0.3 }, env.params);
+    const maxFails = I.n + Math.floor(P.failfactor * Math.max(1, init.routes.filter(r => r.nodes.length).length));
+    const pMin = Math.max(1, Math.round(P.pmin)), pRange = Math.max(1, Math.round(P.prange));
+    let cur = copySol(init), curO = env.obj(cur), fails = 0;
+    return {
+      one() {
+        if (env.it === 1 || fails >= maxFails) {
+          cur = rvnd(I, ctx, env, env.it === 1 ? cur : M.graspConstruct(I, ctx, rand, P.alpha)); curO = env.obj(cur); env.offer(cur, curO); fails = 0; return;
+        }
+        const ls = new LS(I, cur, ctx.nb), touched = M.shake(ls, pMin + rint(rand, pRange), rand, ['swap', 'relocate']);
+        if (!touched.size) { fails++; return; }
+        const cand = rvnd(I, ctx, env, ls.solution(), touched), o = env.obj(cand);
+        if (o < curO - EPS) { cur = cand; curO = o; fails = 0; env.offer(cur, curO); } else fails++;
+      },
+      get current() { return cur; },
+    };
+  };
+  /* sa-f: simulated annealing with the cooling scheme of Osman (1993): start and final temperature = largest and smallest positive cost change among
+   * 5000 sampled moves (the latter not below tfloor x mean edge); T <- T / (1 + beta T) after every move; after resetfactor x n consecutive rejections
+   * T is reset to max(T_reset / 2, T at which the best solution was found).  Moves as in sa. */
+  E['sa-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ resetfactor: 20, tfloor: 0.002 }, env.params);
+    const ls = new LS(I, init, ctx.nb); let cur = solCost(I, init), dmax = 0, dmin = INF;
+    for (let k = 0; k < 5000; k++) { const m = ls.randomMove(rand, KINDS_NEW); if (m && m.delta > 1e-9) { dmax = Math.max(dmax, m.delta); dmin = Math.min(dmin, m.delta); } }
+    if (dmax <= 0) { dmax = 1; dmin = 0.01; }
+    dmin = Math.max(dmin, Math.min(dmax, P.tfloor * cur / (I.n + init.routes.filter(r => r.nodes.length).length)));
+    const Ts = dmax, Tf = dmin, beta = (Ts - Tf) / (Math.max(1, env.iters) * Ts * Tf), resetAfter = Math.max(1, Math.floor(P.resetfactor * I.n));
+    let temp = Ts, Treset = Ts, Tbest = Tf, rejected = 0;
+    return {
+      one() {
+        let taken = false; const m = ls.randomMove(rand, KINDS_NEW);
+        if (m && (m.delta <= 0 || rand() < Math.exp(-m.delta / temp))) {
+          ls.apply(m); cur += m.delta; taken = true;
+          if (cur < env.bestO - 1e-7) { const sol = ls.solution(); env.offer(sol); cur = solCost(I, sol); Tbest = temp; }
+        }
+        temp = temp / (1 + beta * temp);
+        if (taken) rejected = 0; else if (++rejected >= resetAfter) { Treset = Math.max(Treset / 2, Tbest); temp = Treset; rejected = 0; }
+      },
+      get current() { return ls.solution(); },
+    };
+  };
+  /* vns-f: variable neighbourhood search with CROSS-exchange shaking and annealing-type acceptance (Hemmelmayr, Doerner & Hartl 2009): shaking k = 1..kmax
+   * exchanges a segment of up to k customers of one route with a segment of 0..k customers of a nearby route, then local search of the two routes;
+   * a worse solution is accepted with probability exp(-increase / T), T falling linearly from t0 x mean edge to 0; k returns to 1 after an improvement. */
+  function shakeCross(I, ctx, sol, k, rand) {
+    const routes = sol.routes.filter(r => r.nodes.length), where = new Int32Array(I.n).fill(-1), pos = new Int32Array(I.n);
+    routes.forEach((r, ri) => r.nodes.forEach((c, p) => { where[c] = ri; pos[c] = p; }));
+    const ok = (d, nodes) => { let q = 0, sv = 0; for (const c of nodes) { q += I.dem[c]; sv += I.srv[c]; } return q <= I.Q[d] + EPS && (nodes.length ? rCost(I, d, nodes) : 0) + sv <= I.Dmax[d] + EPS; };
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const u = rint(rand, I.n), nb = ctx.nb[u]; if (!nb.length) return null;
+      const v = nb[rint(rand, nb.length)], ra = where[u], rb = where[v]; if (ra === rb) continue;
+      const a = routes[ra].nodes, b = routes[rb].nodes, i = pos[u], j = pos[v];
+      const la = 1 + rint(rand, Math.min(k, a.length - i)), lb = rint(rand, Math.min(k, b.length - j) + 1);
+      const na = a.slice(0, i).concat(b.slice(j, j + lb), a.slice(i + la)), nb2 = b.slice(0, j).concat(a.slice(i, i + la), b.slice(j + lb));
+      if (!ok(routes[ra].d, na) || !ok(routes[rb].d, nb2)) continue;
+      const out = routes.map(r => ({ d: r.d, nodes: r.nodes }));
+      out[ra] = { d: routes[ra].d, nodes: na }; out[rb] = { d: routes[rb].d, nodes: nb2 };
+      return { sol: { routes: out.filter(r => r.nodes.length) }, touched: na.concat(nb2) };
+    }
+    return null;
+  }
+  E['vns-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ kmax: 6, t0: 0.5 }, env.params), kmax = Math.max(1, Math.round(P.kmax));
+    let cur = null, curO = INF, T0 = 0, k = 1;
+    return {
+      one() {
+        if (!cur) {                                              // the first descent belongs to iteration 1
+          cur = M.descend(I, ctx, env, copySol(init)); curO = env.obj(cur); env.offer(cur, curO);
+          T0 = P.t0 * solCost(I, cur) / (I.n + cur.routes.length);
+        }
+        const sh = shakeCross(I, ctx, cur, k, rand);
+        if (!sh) { k = k % kmax + 1; return; }
+        const cand = M.descend(I, ctx, env, sh.sol, sh.touched), o = env.obj(cand), temp = T0 * (1 - (env.it - 1) / env.iters), better = o < curO - EPS;
+        if (better || (temp > 0 && rand() < Math.exp(-(o - curO) / temp))) { cur = cand; curO = o; env.offer(cur, curO); }
+        k = better ? 1 : k % kmax + 1;
+      },
+      get current() { return cur || init; },
+    };
+  };
+  /* ig-f: iterated greedy with local search and constant-temperature acceptance (Ruiz & Stutzle 2007): remove frac x n random customers (2..60),
+   * reinsert them by cheapest insertion in random order, local search of the reinserted customers; a worse solution is accepted with probability
+   * exp(-increase / T), T = temp x mean edge (constant). */
+  E['ig-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ frac: 0.1, temp: 0.05 }, env.params);
+    const q = Math.max(Math.min(2, I.n - 1), Math.min(60, Math.floor(P.frac * I.n + 0.5)));
+    let cur = null, curO = INF, temp = 0;
+    return {
+      one() {
+        if (!cur) { cur = M.descend(I, ctx, env, copySol(init)); curO = env.obj(cur); env.offer(cur, curO); temp = P.temp * solCost(I, cur) / (I.n + cur.routes.length); }
+        const Pt = M.mkPart(I, cur), rm = M.DESTROY.random(Pt, q, rand); M.compact(Pt);
+        M.REPAIR.greedy(Pt, rm.slice(), rand); M.compact(Pt);
+        const cand = M.descend(I, ctx, env, M.partSol(Pt), rm), o = env.obj(cand);
+        if (o < curO - EPS || rand() < Math.exp(-(o - curO) / temp)) { cur = cand; curO = o; env.offer(cur, curO); }
+      },
+      get current() { return cur || init; },
+    };
+  };
   
   /* ================================================================== population methods */
   /* chromosome helpers: giant tour (permutation) + depot genes (0 = nearest depot, 1 = second nearest) */
@@ -697,16 +823,20 @@
   const META = [
     ['sisr', 'C', 'Ruin & recreate + SA (SISR-style)', 'one ruin-and-recreate step', 'Removes adjacent strings of customers from a few routes (Christiaens & Vanden Berghe), reinserts them with a blink-greedy rule and accepts by simulated annealing.', 'mean removed customers 10, string length up to 10, split depth 0.01, blink rate 0.01, temperature 0.45 -> 0.0045 (x mean edge)', ['christiaens2020']],
     ['ils', 'A', 'Iterated local search', 'one perturbation + local search', 'Perturbs the incumbent by ruin & recreate, repairs it with the local-search operators selected below and keeps it if it is not worse.', 'operators, granular size k', ['lourenco2003']],
+    ['ils-f', 'A', 'Iterated local search, ILS-RVND (upgraded)', 'one perturbation + descent, or one new start', 'Upgraded variant of the study: perturbs the incumbent by a few random swap and shift moves and repairs it by a randomised variable neighbourhood descent (RVND); only improvements are kept, and after a run of failures the search restarts from a randomised construction.', 'perturbation 2-48 moves, restart after n + 12.67 x routes failures, restart candidate list 0.0011 (tuned with irace)', ['subramanian2010', 'penna2013']],
     ['sa', 'A', 'Simulated annealing', 'one random move', 'Random relocate / Or-opt / swap / 2-opt / 2-opt* / new-route moves; a worse move is accepted with probability exp(-delta/T), T cooled geometrically in 3 cycles with reheating.', 't0 = 0.1, tf = 0.002 (x mean edge), 3 cycles, reheat 0.5', ['kirkpatrick1983', 'osman1993']],
+    ['sa-f', 'A', 'Simulated annealing, Osman cooling (upgraded)', 'one random move', 'Upgraded variant of the study: start and final temperature from the largest and smallest cost change of 5000 sampled moves, cooling T <- T / (1 + beta T) after every move, and a non-monotonic reset of the temperature after a long run of rejections.', 'reset after 7.32 n rejections, final temperature at least 0.0307 x mean edge (tuned with irace)', ['osman1993']],
     ['ta', 'A', 'Threshold accepting', 'one random move', 'Accepts every random move whose cost increase stays below a threshold that shrinks linearly to zero: deterministic, no random acceptance draw.', 'initial threshold 0.589 x mean edge (tuned with irace)', ['dueck1990', 'tarantilis2002']],
     ['rtr', 'A', 'Record-to-record travel', 'one random move', 'Accepts a move if the new cost stays within a band of the best cost found so far (the record); the band shrinks linearly from 2 % to 0.', 'initial deviation 1.06 % (tuned with irace)', ['dueck1993', 'li2005']],
     ['tabu', 'A', 'Tabu search', 'one best-of-30 random move', 'Samples 30 random moves, applies the best one that is not tabu (or that beats the best solution); a customer that left a route may not return to it for 8-16 iterations.', 'candidates 30, tenure 8 + U(0..8)', ['glover1989', 'gendreau1994']],
     ['vns', 'A', 'Variable neighbourhood search', 'one shake + local search', 'Shakes the incumbent with 2k random moves (k = 1..5), repairs it with the local search, moves if better and otherwise increases k.', 'kmax = 5', ['mladenovic1997', 'kytojoki2007']],
+    ['vns-f', 'A', 'Variable neighbourhood search, CROSS shaking (upgraded)', 'one shake + local search', 'Upgraded variant of the study: shakes by a CROSS exchange of segments of up to k customers between two nearby routes, repairs the two routes by local search and accepts a worse result with a probability that falls to zero over the run.', 'kmax = 6, start temperature 0.5 x mean edge', ['hemmelmayr2009']],
     ['grasp', 'B', 'GRASP', 'one construction + local search', 'Randomised nearest-neighbour construction (restricted candidate list of the best 20 %) followed by the local search, repeated.', 'alpha = 0.056 (tuned with irace)', ['feo1995', 'prins2006']],
     ['msls', 'B', 'Multi-start local search', 'one random decode + local search', 'Local search from solutions decoded from random priority keys (optimal split), repeated.', 'none', ['marti2013', 'prins2004']],
     ['alns', 'C', 'Adaptive large neighbourhood search', 'one destroy + repair', 'Random, worst and related (Shaw) removal with greedy and regret-2 insertion, chosen by roulette wheel; weights adapted every 100 iterations; annealing acceptance.', 'removal 5-20 % of n, segment 100, reaction 0.1, scores 33/9/3', ['ropke2006', 'pisinger2007']],
     ['lns', 'C', 'Large neighbourhood search', 'one destroy + repair', 'The same destroy and repair operators as ALNS chosen uniformly at random; only non-worsening solutions are accepted.', 'removal 5-20 % of n', ['shaw1998']],
     ['ig', 'C', 'Iterated greedy (LNS variant)', 'one destroy + repair', 'A fixed large-neighbourhood search in the iterated-greedy style: removes 10 % random customers, reinserts them greedily (cheapest feasible insertion) and accepts within a small acceptance band.', 'removal 10 %, band 0.2 %', ['shaw1998', 'ruiz2007']],
+    ['ig-f', 'C', 'Iterated greedy with local search (upgraded)', 'one destroy + repair + local search', 'Upgraded variant of the study: removes a fraction of random customers, reinserts them by cheapest insertion in random order, improves the result by local search and accepts a worse solution with a constant-temperature rule.', 'removal 11.1 % of n, temperature 0.214 x mean edge (tuned with irace)', ['ruiz2007']],
     ['ga', 'D', 'Memetic genetic algorithm', 'one child', 'Giant-tour chromosomes (+ depot genes), binary tournament, order crossover, optimal split decoding, local search on every child; steady-state replacement of the worst.', 'population 20, mutation 10 %', ['prins2004', 'vidal2012']],
     ['aco', 'D', 'Ant colony (MAX-MIN)', 'one ant + local search', 'Ants build routes by probabilistic nearest-neighbour steps weighted by pheromone and 1/distance, then the local search; the colony best (every 5th cycle the global best) reinforces its arcs.', '11 ants, alpha 3.55, beta 6.08, rho 0.268 (tuned with irace)', ['bullnheimer1999', 'stutzle2000']],
     ['grasppr', 'D', 'GRASP + path relinking', 'one GRASP + one relinking', 'Each GRASP local optimum is relinked towards a random elite solution on giant tours; the best intermediate tour is improved and offered to the elite pool.', 'elite 8, relink at 25/50/75 %', ['resende2005', 'prins2006', 'sorensen2013']],
@@ -721,7 +851,7 @@
 
   /* short citation labels; the full entries (checked against Crossref / the publishers) are in the reference list of learn.html (ids ref-<key>) */
   V.REF_SHORT = {
-    christiaens2020: 'Christiaens & Vanden Berghe (2020)', lourenco2003: 'Lourenço, Martin & Stützle (2003)', kirkpatrick1983: 'Kirkpatrick et al. (1983)', osman1993: 'Osman (1993)',
+    christiaens2020: 'Christiaens & Vanden Berghe (2020)', subramanian2010: 'Subramanian et al. (2010)', penna2013: 'Penna, Subramanian & Ochi (2013)', hemmelmayr2009: 'Hemmelmayr, Doerner & Hartl (2009)', lourenco2003: 'Lourenço, Martin & Stützle (2003)', kirkpatrick1983: 'Kirkpatrick et al. (1983)', osman1993: 'Osman (1993)',
     dueck1990: 'Dueck & Scheuer (1990)', dueck1993: 'Dueck (1993)', glover1989: 'Glover (1989)', gendreau1994: 'Gendreau, Hertz & Laporte (1994)', mladenovic1997: 'Mladenović & Hansen (1997)',
     kytojoki2007: 'Kytöjoki et al. (2007)', feo1995: 'Feo & Resende (1995)', prins2006: 'Prins, Prodhon & Wolfler Calvo (2006)', marti2013: 'Martí, Resende & Ribeiro (2013)',
     prins2004: 'Prins (2004)', ropke2006: 'Ropke & Pisinger (2006)', pisinger2007: 'Pisinger & Ropke (2007)', shaw1998: 'Shaw (1998)', ruiz2007: 'Ruiz & Stützle (2007)',
@@ -731,7 +861,7 @@
     sorensen2013: 'Sörensen & Schittekat (2013)', russell2006: 'Russell & Chiang (2006)', teoh2015: 'Teoh, Ponnambalam & Kanagaraj (2015)',
   };
   /* the reference-set size etc. are fixed in the code above; the numbers in `params` are the values a run uses: tuned values for the
-   * five methods whose VRP.STUDY_CONFIG is 'tuned', the values of the cited papers for the others */
+   * methods whose VRP.STUDY_CONFIG is 'tuned', the values of the cited papers for the others */
 
   /* iterations that make one run of `id` take about `seconds` of compute on instance I: times a short probe run of the real method (which also
    * covers the start-up cost of population methods).  Used for equal-time budgets; the probe is deterministic in everything but the clock. */
