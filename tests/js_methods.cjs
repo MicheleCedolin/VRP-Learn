@@ -1,4 +1,4 @@
-// Tests of the 20 methods of the browser Solver (docs/assets/methods.js + vrp.js) and of the primitives they share.
+// Tests of the methods of the browser Solver (20 compact methods and the upgraded -f variants) (docs/assets/methods.js + vrp.js) and of the primitives they share.
 // Exit code 0 = all passed, 77 = skipped (benchmark data missing).
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = [path.join(__dirname, '..'), path.join(__dirname, '..', '..')].find(r => fs.existsSync(path.join(r, 'docs', 'assets', 'vrp.js')));
@@ -10,8 +10,10 @@ const test = (name, fn) => { fn(); passed++; console.log('[ ok ] ' + name); };
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 const IDS = Object.keys(V.METHODS);
 
-test('catalogue: 20 methods, every engine documented, every field present', () => {
-  assert.strictEqual(IDS.length, 20);
+const FULL = ['ils-f', 'sa-f', 'vns-f', 'ig-f'];
+test('catalogue: 20 compact methods and the upgraded variants, every engine documented, every field present', () => {
+  assert.strictEqual(IDS.filter(id => !id.endsWith('-f')).length, 20);
+  assert.deepStrictEqual(IDS.filter(id => id.endsWith('-f')).sort(), FULL.slice().sort());
   for (const id of Object.keys(V.engines)) assert.ok(V.METHODS[id], 'engine without catalogue entry: ' + id);
   for (const id of IDS) {
     const m = V.METHODS[id];
@@ -23,7 +25,7 @@ test('catalogue: 20 methods, every engine documented, every field present', () =
 });
 
 const smallCvrp = V.generate(30, 1, 11, { routeSize: 6 }), smallMd = V.generate(36, 3, 12, { routeSize: 6 }), smallClu = V.generate(30, 2, 13, { routeSize: 5, clustered: true });
-const ITERS = { sisr: 1500, ils: 20, sa: 6000, ta: 6000, rtr: 6000, tabu: 800, vns: 25, grasp: 6, msls: 6, alns: 150, lns: 150, ig: 200, ga: 40, aco: 25, grasppr: 8, scatter: 30, brkga: 150, pso: 150, de: 150, rkrs: 150 };
+const ITERS = { sisr: 1500, ils: 20, sa: 6000, ta: 6000, rtr: 6000, tabu: 800, vns: 25, grasp: 6, msls: 6, alns: 150, lns: 150, ig: 200, ga: 40, aco: 25, grasppr: 8, scatter: 30, brkga: 150, pso: 150, de: 150, rkrs: 150, 'ils-f': 10, 'sa-f': 20000, 'vns-f': 25, 'ig-f': 60 };
 const make = (J, id, seed, extra) => V.createSearch(J, V.savings(J), Object.assign({ mode: id, iters: ITERS[id], seed, ops: V.PRESETS.full, k: 12 }, extra));
 const runAll = S => { while (!S.step(7)); return S; };
 
@@ -137,7 +139,7 @@ const file = path.join(root, 'docs', 'data', 'cvrp', 'X-n101-k25.vrp');
 if (!fs.existsSync(file)) { console.log('SKIP: docs/data/cvrp/X-n101-k25.vrp missing'); console.log(passed + ' passed, benchmark tests skipped'); process.exit(77); }
 test('X-n101-k25: every method is feasible, improves on savings, and none goes below the best-known value', () => {
   const X = V.parseInstance(fs.readFileSync(file, 'utf8'), 'X-n101-k25'), init = V.savings(X), c0 = V.solCost(X, init), bks = 27591;
-  const iters = { sisr: 6000, ils: 40, sa: 150000, ta: 150000, rtr: 150000, tabu: 8000, vns: 30, grasp: 400, msls: 25, alns: 600, lns: 600, ig: 1500, ga: 40, aco: 40, grasppr: 12, scatter: 30, brkga: 600, pso: 600, de: 600, rkrs: 600 };
+  const iters = { sisr: 6000, ils: 40, sa: 150000, ta: 150000, rtr: 150000, tabu: 8000, vns: 30, grasp: 400, msls: 25, alns: 600, lns: 600, ig: 1500, ga: 40, aco: 40, grasppr: 12, scatter: 30, brkga: 600, pso: 600, de: 600, rkrs: 600, 'ils-f': 20, 'sa-f': 150000, 'vns-f': 30, 'ig-f': 100 };
   for (const id of IDS) {
     const S = V.createSearch(X, init, { mode: id, iters: iters[id], seed: 1, ops: V.PRESETS.full, k: 12 }); while (!S.step(50));
     assert.deepStrictEqual(V.violations(X, S.best), [], id); assert.ok(S.bestCost >= bks - 0.5, id + ' below BKS'); assert.ok(S.bestCost <= c0 + 1e-6, id);
@@ -146,19 +148,18 @@ test('X-n101-k25: every method is feasible, improves on savings, and none goes b
 });
 
 /* ---- tuned parameters ---- */
-test('tuned parameters: the 21 values equal the final irace configurations, for exactly seven methods', () => {
+test('tuned parameters: the values equal the final irace configurations of the reference implementation', () => {
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'tuned_params.json'), 'utf8'));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(V.TUNED_PARAMS)), fx.tuned);
-  assert.deepStrictEqual(Object.keys(V.TUNED_PARAMS).sort(), ['aco', 'grasp', 'lns', 'pso', 'rtr', 'sisr', 'ta']);
-  assert.strictEqual(Object.values(V.TUNED_PARAMS).reduce((u, p) => u + Object.keys(p).length, 0), 21);
+  assert.deepStrictEqual(Object.keys(V.TUNED_PARAMS).sort(), ['aco', 'grasp', 'lns', 'pso', 'rtr', 'sisr', 'ta'].concat(FULL).sort());
   for (const m of Object.keys(V.TUNED_PARAMS)) assert.deepStrictEqual(Object.keys(V.LITERATURE_PARAMS[m]).sort(), Object.keys(V.TUNED_PARAMS[m]).sort(), m);
   for (const [id, m] of Object.entries(V.METHODS)) assert.strictEqual(/tuned with irace/.test(m.params), V.STUDY_CONFIG[id] === 'tuned', id + ' parameter text');
 });
 
-test('study configuration: the set of each method equals the main study (stages x1, x2): tuned for ta, rtr, grasp, aco, pso; literature for sisr, lns', () => {
+test('study configuration: the set of each method equals the main study (stages x1, x2): literature for sisr, lns, vns-f; tuned for the others', () => {
   assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).sort(), Object.keys(V.TUNED_PARAMS).sort());
-  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'tuned').sort(), ['aco', 'grasp', 'pso', 'rtr', 'ta']);
-  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'literature').sort(), ['lns', 'sisr']);
+  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'tuned').sort(), ['aco', 'grasp', 'ig-f', 'ils-f', 'pso', 'rtr', 'sa-f', 'ta']);
+  assert.deepStrictEqual(Object.keys(V.STUDY_CONFIG).filter(m => V.STUDY_CONFIG[m] === 'literature').sort(), ['lns', 'sisr', 'vns-f']);
 });
 
 test('tuned parameters: defaults "literature" reproduces the results from before the change; other methods are unchanged', () => {
@@ -166,7 +167,7 @@ test('tuned parameters: defaults "literature" reproduces the results from before
   const root = path.join(__dirname, '..', 'docs', 'data');
   for (const [name, file] of [['CMT1', 'cvrp/CMT1.vrp'], ['p01', 'mdvrp/p01']]) {
     const I = V.parseInstance(fs.readFileSync(path.join(root, file), 'utf8'), name), init = V.savings(I);
-    for (const m of Object.keys(V.METHODS)) {
+    for (const m of Object.keys(fx[name])) {
       const pop = ['ga', 'aco', 'grasppr', 'scatter', 'brkga', 'pso', 'de', 'grasp', 'msls'].includes(m);
       const run = extra => { const S = V.createSearch(I, init, Object.assign({ mode: m, iters: pop ? 25 : 2500, seed: 7, ops: V.PRESETS.full, k: 12 }, extra)); S.step(1e9); assert.deepStrictEqual(V.violations(I, S.best), [], name + ' ' + m); return S.bestCost; };
       assert.strictEqual(run({ defaults: 'literature' }), fx[name][m], name + ' ' + m + ' with literature parameters');
@@ -182,7 +183,7 @@ test('tuned parameters: SISR reads its parameters, and every tuned method differ
   const a = run('sisr', { defaults: 'tuned' }, 2500), b = run('sisr', { params: { cbar: 5, lmax: 5 } }, 2500), c = run('sisr', { params: { t0: 5, tf: 1 } }, 2500);
   assert.ok(a !== b && a !== c && b !== c, 'cfg.params must change the SISR run');
   assert.strictEqual(run('sisr', { defaults: 'literature', params: V.TUNED_PARAMS.sisr }, 2500), a);
-  for (const m of Object.keys(V.TUNED_PARAMS)) { const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : 2500; assert.notStrictEqual(run(m, { defaults: 'tuned' }, it), run(m, { defaults: 'literature' }, it), m); }
+  for (const m of Object.keys(V.TUNED_PARAMS)) { const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : m.endsWith('-f') ? ITERS[m] * 4 : 2500; assert.notStrictEqual(run(m, { defaults: 'tuned' }, it), run(m, { defaults: 'literature' }, it), m); }
   assert.strictEqual(run('ils', {}, 300), run('ils', { defaults: 'literature' }, 300), 'ILS keeps its own constants');
   assert.ok(V.calibrate(I, 'sisr', 1) >= 20 && V.calibrate(I, 'sisr', 1, { defaults: 'literature' }) >= 20);
 });

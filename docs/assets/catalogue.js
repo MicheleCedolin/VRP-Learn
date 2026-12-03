@@ -1,4 +1,4 @@
-/* catalogue.js - renders the table of the 20 search methods of the Solver on the Learn page.
+/* catalogue.js - renders the table of the search methods of the Solver (20 compact methods and the upgraded -f variants) on the Learn page.
  * Source of truth: VRP.METHODS / VRP.METHOD_GROUPS / VRP.REF_SHORT (methods.js), so the Learn page and the
  * Solver can never disagree.  Reference links point to the entries with id="ref-<key>" in learn.html. */
 (function () {
