@@ -79,13 +79,14 @@
 
       <div class="panel">
         <h2>2 · Method and time</h2>
-        <label for="method">Search method <span class="small simpleonly">(not sure? keep the default)</span></label>
+        <label for="method">Search method <span class="small simpleonly">(not sure? keep the default)</span> <span class="small adv">(-f = upgraded variant of the study; <a href="learn.html#compact-upgraded">compact vs upgraded</a>)</span></label>
         <select id="method"></select>
         <p class="small methoddesc adv" id="methodDesc"></p>
         <label class="chk adv"><input id="compare" type="checkbox"> compare several methods (same compute time per run)</label>
         <div id="cmpBox" hidden>
-          <div class="btns tight"><button id="cmpAll" type="button" class="secondary">All</button><button id="cmpCore" type="button" class="secondary">Core six</button><button id="cmpNone" type="button" class="secondary">None</button></div>
+          <div class="btns tight"><button type="button" class="secondary" data-set="study" title="The 19 methods of the accompanying study">Study set</button><button type="button" class="secondary" data-set="pairs" title="The 11 methods that have a compact and an upgraded variant, both variants">Compact vs upgraded</button><button type="button" class="secondary" data-set="core">Core six</button><button type="button" class="secondary" data-set="all">All</button><button id="cmpNone" type="button" class="secondary">None</button></div>
           <div id="cmpList" class="cmplist"></div>
+          <p class="small">Method names start with their id; the suffix <b>-f</b> marks the upgraded variant that the accompanying study uses, and the same name without -f is its compact teaching variant (<a href="learn.html#compact-upgraded">what is the difference?</a>).</p>
           <p class="small">Each method gets the iteration budget that takes about the chosen compute time on <i>this</i> instance and machine (a short timing run decides it); the table reports the real times. The runs of every method use the same seeds.</p>
         </div>
         <label for="construct" class="adv">Starting solution</label>
