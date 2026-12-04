@@ -113,6 +113,7 @@
 
   /* benchmark list: grouped by set and size; the files are fetched only when an instance is loaded */
   const groups = [
+    ['Small (Augerat et al. 1995; Christofides and Eilon 1969), 15 to 32 customers: exact solution possible', e => e.set === 'small'],
     ['X set (Uchoa et al. 2017), 100 to 199 customers', e => e.set === 'x' && e.n < 200],
     ['X set, 200 to 299 customers', e => e.set === 'x' && e.n >= 200 && e.n < 300],
     ['X set, 300 to 499 customers', e => e.set === 'x' && e.n >= 300 && e.n < 500],
@@ -120,7 +121,7 @@
     ['CMT (Christofides, Mingozzi and Toth 1979), 50 to 199 customers', e => e.set === 'cmt'],
     ['Golden et al. (1998), 200 to 483 customers', e => e.set === 'golden'],
     ['Cordeau et al. (1997), multi-depot, 48 to 360 customers', e => e.kind === 'mdvrp'],
-    ['Other', e => e.kind !== 'mdvrp' && !['x', 'cmt', 'golden'].includes(e.set)]
+    ['Other', e => e.kind !== 'mdvrp' && !['x', 'cmt', 'golden', 'small'].includes(e.set)]
   ];
   groups.forEach(([label, pick]) => {
     const list = catalogue.filter(pick); if (!list.length) return;
@@ -183,6 +184,7 @@
         I = VRP.generate(clamp(+$('n').value, 10, 400), t, +$('gseed').value, { routeSize: +$('rs').value, clustered: $('clustered').checked }); entry = null;
       }
       runs = []; viewIdx = -1; cmpMode = false; hiMethod = null; clearStale(); setTableMode(); showInfo(); drawAll(); $('solve').disabled = false;
+      App.loaded.forEach(f => f(I, entry));
       status('Loaded ' + I.name + ' (' + I.n + ' customers, ' + I.t + (I.t === 1 ? ' depot' : ' depots') + (I.meta && I.meta.autoCapacity ? ', vehicle capacity set automatically to ' + I.Q[0] : '') + (I.meta && I.meta.matrix ? ', distances from the matrix' : I.meta && I.meta.geo ? ', great-circle distances in km' : '') + '). Press Solve.' +
         (I.meta && I.meta.layout === 'computed' ? ' The map positions are computed from the distances and are approximate.' : '') +
         (I.n > 500 ? ' Large instance: the browser engine is slow beyond about 500 customers, so start with the quick effort.' : ''));
@@ -443,19 +445,26 @@
     g.fillText(line, 14, y);
   }
 
-  function drawAll() { drawMap(); drawConv(); drawDisp(); updateTable(); updateRank(); updateKpis(); }
+  function drawAll() { drawMap(); drawConv(); drawDisp(); updateTable(); updateRank(); updateKpis(); if (window.VRPApp) window.VRPApp.redrawn.forEach(f => f()); }
 
   const depotColor = d => css('--c' + (d % 6 + 1));
   function drawMap() {
     const cv = $('map');
     if (!I) { note(cv, 0.85, 'Load an instance to see it here.'); return; }
-    const [g, W, H] = fit(cv, 0.85), pad = 20, xs = I.x, ys = I.y;
+    const run = shownRun(), sol = run && run.sol;
+    drawRoutes(cv, sol, 0.85);
+    $('mapCap').textContent = run ? '· ' + (cmpMode ? run.method + ' ' : '') + 'run ' + run.k + (run === bestRun(solving ? runs : statRuns()) ? (solving ? ' (best so far)' : ' (best)') : '') + ' · cost ' + fmt(run.cost, 1) : '· ' + I.name;
+    $('mapLegend').innerHTML = I.t === 1 ? '<span>depot ■, customers ●, one colour per route</span>' :
+      Array.from({ length: I.t }, (_, d) => '<span><i style="background:' + depotColor(d) + '"></i>depot ' + (d + 1) + '</span>').join('');
+  }
+  /* customers, depots and the routes of `sol` (or none) on a canvas; also used by the exact-solution card (exact-ui.js) */
+  function drawRoutes(cv, sol, ratio) {
+    const [g, W, H] = fit(cv, ratio), pad = 20, xs = I.x, ys = I.y;
     let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
     for (let i = 0; i < I.N; i++) { minx = Math.min(minx, xs[i]); maxx = Math.max(maxx, xs[i]); miny = Math.min(miny, ys[i]); maxy = Math.max(maxy, ys[i]); }
     const sc = Math.min((W - 2 * pad) / (maxx - minx || 1), (H - 2 * pad) / (maxy - miny || 1));
     const ox = (W - sc * (maxx - minx)) / 2, oy = (H - sc * (maxy - miny)) / 2;
     const X = v => ox + (xs[v] - minx) * sc, Y = v => H - oy - (ys[v] - miny) * sc;
-    const run = shownRun(), sol = run && run.sol;
     if (sol) {
       const per = new Array(I.t).fill(0);
       sol.routes.forEach((r, k) => {
@@ -473,9 +482,6 @@
     const rad = I.n > 200 ? 2.2 : 3;
     for (let c = 0; c < I.n; c++) { g.fillStyle = owner[c] >= 0 && I.t > 1 ? depotColor(owner[c]) : css('--muted'); g.beginPath(); g.arc(X(c), Y(c), rad, 0, 6.2832); g.fill(); }
     for (let d = 0; d < I.t; d++) { const v = I.n + d; g.fillStyle = css('--ink'); g.fillRect(X(v) - 6, Y(v) - 6, 12, 12); g.fillStyle = depotColor(d); g.fillRect(X(v) - 4, Y(v) - 4, 8, 8); }
-    $('mapCap').textContent = run ? '· ' + (cmpMode ? run.method + ' ' : '') + 'run ' + run.k + (run === bestRun(solving ? runs : statRuns()) ? (solving ? ' (best so far)' : ' (best)') : '') + ' · cost ' + fmt(run.cost, 1) : '· ' + I.name;
-    $('mapLegend').innerHTML = I.t === 1 ? '<span>depot ■, customers ●, one colour per route</span>' :
-      Array.from({ length: I.t }, (_, d) => '<span><i style="background:' + depotColor(d) + '"></i>depot ' + (d + 1) + '</span>').join('');
   }
 
   function drawConv() { if (cmpMode) drawConvCompare(); else drawConvSingle(); }
@@ -765,6 +771,16 @@
   $('guide').addEventListener('toggle', () => { try { localStorage.setItem('vrp-guide', $('guide').open ? 'open' : 'closed'); } catch (e) { /* ignore */ } });
 
   window.addEventListener('resize', schedule);
+
+  /* hooks for the exact-solution card (exact-ui.js): the loaded instance, the best feasible heuristic run, drawing and files */
+  const App = window.VRPApp = {
+    loaded: [], resized: [], redrawn: [],
+    instance: () => I, entry: () => entry,
+    bestHeuristic: () => { const r = solving ? null : bestRun(statRuns()); return r && isFeasible(r) ? { sol: r.sol, cost: r.cost, method: r.method } : null; },
+    drawRoutes: (cv, sol, ratio) => { if (I) drawRoutes(cv, sol, ratio); },
+    fit, css, fmt, download, downloadPng, baseName: () => baseName(),
+  };
+  window.addEventListener('resize', () => App.resized.forEach(f => f()));
 
   /* ------------------------------------------------------------------ the address bar mirrors the settings, so a set-up can be shared or
    * bookmarked (read back by init below). Uploaded files and the code of a custom method are not part of the link. */

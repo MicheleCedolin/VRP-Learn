@@ -182,6 +182,31 @@
           <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button></div>
           <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>. The runs CSV also records the instance, the time target, the starting solution, the operators, <i>k</i>, the parameter set and the app version, so a result can be traced back to its settings.</p>
         </section>
+        <section class="card adv" id="exactCard">
+          <h2>Exact solution <span class="small">(mixed-integer model, solved with HiGHS in your browser)</span></h2>
+          <p class="small">Solves the loaded instance with an exact method and proves how far a solution can be from the optimum. Small instances (up to about 30 customers) are usually solved to proven optimality within a minute; for larger ones the solver stops at the time limit with the best solution, a lower bound and the gap between them. <i>Lower bound only</i> works up to 400 customers. The model is a two-index vehicle-flow formulation with single-commodity flow constraints, strengthened with rounded capacity cuts (<a href="learn.html#exact-model">model and references</a>). Route-duration limits are not modelled. Nothing is uploaded.</p>
+          <div class="row">
+            <div><label for="exSecs">Time limit (s)</label><input id="exSecs" type="number" min="5" max="3600" value="60"></div>
+            <div><label for="exFleet">Vehicles per depot <span class="small">(at most)</span></label><input id="exFleet" type="number" min="1" placeholder="unlimited"></div>
+          </div>
+          <label class="chk"><input id="exWarm" type="checkbox" checked> start from the best heuristic run above, if there is one</label>
+          <div class="btns"><button id="exSolve" type="button" disabled>Solve exactly</button><button id="exBound" type="button" class="secondary" disabled>Lower bound only</button><button id="exStop" type="button" class="secondary" disabled>Stop</button></div>
+          <p class="status" id="exStatus" role="status" aria-live="polite"></p>
+          <div class="kpis">
+            <div class="kpi"><b id="exUb">–</b><span>best solution (upper bound)</span></div>
+            <div class="kpi"><b id="exLb">–</b><span>lower bound</span></div>
+            <div class="kpi"><b id="exGap">–</b><span id="exGapLbl">gap</span></div>
+            <div class="kpi"><b id="exHeur">–</b><span id="exHeurLbl">best heuristic run vs bound</span></div>
+          </div>
+          <canvas id="exConv" width="900" height="380" role="img" aria-label="Upper and lower bound of the exact solver over time"></canvas>
+          <canvas id="exMap" width="900" height="640" role="img" aria-label="Routes of the exact solution" hidden></canvas>
+          <div class="btns"><button id="exDlSol" type="button" class="secondary" disabled>Download solution</button><button id="exDlLp" type="button" class="secondary" disabled>Download model (.lp)</button><button id="exDlMps" type="button" class="secondary" disabled>Download model (.mps)</button></div>
+          <details id="exOwn">
+            <summary>Solve the model with your own solver (Gurobi, CPLEX, …)</summary>
+            <p class="small">Download the model as <code>.lp</code> or <code>.mps</code>, solve it on your computer with your own licence, and load the solution file here to draw the routes. Your licence and your data never reach this site. Examples: <code>gurobi_cl TimeLimit=600 ResultFile=model.sol model.lp</code> · CPLEX interactive: <code>read model.lp</code>, <code>optimize</code>, <code>write model.sol</code> · <code>highs model.lp --solution_file model.sol</code>. Variable names: <code>x_d1_c3 = 1</code> means a vehicle drives from depot 1 to customer 3 (the numbering of the solution file of this page).</p>
+            <label for="exSolFile">Solution file (Gurobi or HiGHS <code>.sol</code>, CPLEX XML <code>.sol</code>)</label><input id="exSolFile" type="file" accept=".sol,.txt,.xml,text/plain,*/*">
+          </details>
+        </section>
       </div>
     </div>
   </div>
@@ -193,5 +218,7 @@
 <script src="assets/methods.js"></script>
 <script src="assets/runstats.js"></script>
 <script src="assets/solver.js"></script>
+<script src="assets/exact.js"></script>
+<script src="assets/exact-ui.js"></script>
 </body>
 </html>

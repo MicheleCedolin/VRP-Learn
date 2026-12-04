@@ -16,6 +16,12 @@ VRP-Learn is a free web application for the capacitated vehicle routing problem 
 
 **Simple** mode shows only these steps. **Expert** mode adds 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), an equal-time comparison of several methods, seeds, iteration budgets and local-search operators.
 
+### Exact solution
+
+In Expert mode the card **Exact solution** solves a mixed-integer model of the loaded instance with [HiGHS](https://highs.dev), compiled to WebAssembly ([highs-js](https://github.com/lovasoa/highs-js)), inside the browser. It shows the best solution, a lower bound and the gap. Small instances (up to about 30 customers, for example the bundled A, E and P examples) are usually solved to proven optimality within a minute. *Lower bound only* gives an LP bound strengthened with rounded capacity cuts for up to 400 customers, which also measures how far a heuristic run can be from the optimum. The model is a two-index vehicle-flow formulation with single-commodity flow constraints, with arcs per depot when there are several depots. Route-duration limits are not modelled. The Learn guide gives the model and its references.
+
+To use your own solver (Gurobi, CPLEX, SCIP, …), download the model as `.lp` or `.mps` and solve it on your computer with your own licence, for example `gurobi_cl TimeLimit=600 ResultFile=model.sol model.lp`. Then load the `.sol` file (Gurobi, HiGHS, or CPLEX XML) on the page to draw the routes. Neither the licence nor the data is sent anywhere.
+
 ### Your own data
 
 Upload a CSV file with one row per location and a header row:
@@ -46,7 +52,9 @@ The solver is an educational implementation. It is written from the cited papers
 
 ```
 docs/      the website (GitHub Pages): index.html (Solver), learn.html (Learn), assets/, data/ (bundled examples)
-tests/     Node tests of the solver engine, the CSV reader, the bundled examples and the reference list
+           assets/exact.js, exact-worker.js, exact-ui.js: exact solver (models, model and solution files, HiGHS worker, card)
+           assets/highs/: HiGHS WebAssembly build (highs-js 1.16.0, MIT licence)
+tests/     Node tests of the solver engine, the CSV reader, the bundled examples, the reference list and the exact solver
 scripts/   catalogue_site.mjs  (data/catalogue.tsv -> docs/assets/instances.js)
            render_math.mjs     (TeX source of the models -> typeset formulas in docs/learn.html)
 data/      catalogue.tsv  (examples, their sources and best-known values)
@@ -58,7 +66,7 @@ The compiled reference implementation that was used to cross-check the solver is
 
 ## Data and credits
 
-The example instances in `docs/data/` are unmodified copies of public benchmark files and keep their original licences; they are not covered by the licence of this repository. See [`docs/data/SOURCES.txt`](docs/data/SOURCES.txt): X instances (Uchoa et al., 2017) from the HGS-CVRP repository (MIT), and the multi-depot instances of Cordeau, Gendreau and Laporte (1997) from STOM-Group/MDVRP-Instances (GPL-2.0).
+The example instances in `docs/data/` are unmodified copies of public benchmark files and keep their original licences; they are not covered by the licence of this repository. See [`docs/data/SOURCES.txt`](docs/data/SOURCES.txt): X instances (Uchoa et al., 2017) from the HGS-CVRP repository (MIT), and the multi-depot instances of Cordeau, Gendreau and Laporte (1997) from STOM-Group/MDVRP-Instances (GPL-2.0), and twelve small A, E and P instances (Augerat et al., 1995; Christofides and Eilon, 1969) from VROOM-Project/vroom-scripts (BSD-2-Clause).
 
 ## Citing
 
@@ -66,4 +74,4 @@ See [`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button
 
 ## Licence
 
-MIT for the code and the text of this repository ([LICENSE](LICENSE)); the bundled benchmark files keep their own licences as noted above. The formulas are typeset with [KaTeX](https://katex.org) (MIT), whose style sheet and fonts are bundled in `docs/assets/katex/`.
+MIT for the code and the text of this repository ([LICENSE](LICENSE)); the bundled benchmark files keep their own licences as noted above. The formulas are typeset with [KaTeX](https://katex.org) (MIT), whose style sheet and fonts are bundled in `docs/assets/katex/`. The exact solver bundles HiGHS (MIT, [highs.dev](https://highs.dev)) in the WebAssembly build of highs-js (MIT), in `docs/assets/highs/` with its licence.
