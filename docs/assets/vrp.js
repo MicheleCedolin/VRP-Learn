@@ -467,8 +467,20 @@
       this.R = []; this.where = new Int32Array(I.n).fill(-1); this.pos = new Int32Array(I.n);
       this.cnt = new Array(I.t).fill(0);
       this.stats = {};
+      this.soft = null;            // {pq, pd}: excess load and duration are priced instead of rejected (penalised search of the upgraded variants)
+      this.admissible = null;      // optional filter on candidate moves (e.g. tabu status); bestMove keeps the best move it accepts
+      this.worse = false;          // true: bestMove also returns the best worsening move (tabu search)
       for (const r of sol.routes) if (r.nodes.length) this.addRoute(r.d, r.nodes.slice());
     }
+    setSoft(pq, pd) { this.soft = { pq, pd }; return this; }
+    pen(d, q, dur) {                                            // penalty of a route at depot d with load q and duration dur (soft mode)
+      const I = this.I, S = this.soft; let p = S.pq * Math.max(0, q - I.Q[d]);
+      if (isFinite(I.Dmax[d])) p += S.pd * Math.max(0, dur - I.Dmax[d]);
+      return p;
+    }
+    excessLoad() { let e = 0; for (const R of this.R) if (R.nodes.length) e += Math.max(0, R.load - this.I.Q[R.d]); return e; }
+    excessDuration() { let e = 0; for (const R of this.R) if (R.nodes.length && isFinite(this.I.Dmax[R.d])) e += Math.max(0, R.dur - this.I.Dmax[R.d]); return e; }
+    totalCost() { let c = 0; for (const R of this.R) c += R.cost; return c; }
     addRoute(d, nodes) {
       const R = { d, nodes: [], cost: 0, load: 0, dur: 0 };
       this.R.push(R); this.setNodes(this.R.length - 1, nodes); return this.R.length - 1;
@@ -485,14 +497,16 @@
     pair(ra, na, rb, nb) {
       const I = this.I, A = this.R[ra], B = rb === null ? null : this.R[rb];
       let qa = 0, sa = 0; for (const c of na) { qa += I.dem[c]; sa += I.srv[c]; }
-      const ca = rCost(I, A.d, na);
-      if (qa > I.Q[A.d] + EPS || ca + sa > I.Dmax[A.d] + EPS) return null;
+      const ca = rCost(I, A.d, na), soft = this.soft !== null;
+      if (!soft && (qa > I.Q[A.d] + EPS || ca + sa > I.Dmax[A.d] + EPS)) return null;
       let delta = ca - A.cost;
+      if (soft) delta += this.pen(A.d, qa, ca + sa) - this.pen(A.d, A.load, A.dur);
       if (B) {
         let qb = 0, sb = 0; for (const c of nb) { qb += I.dem[c]; sb += I.srv[c]; }
         const cb = rCost(I, B.d, nb);
-        if (qb > I.Q[B.d] + EPS || cb + sb > I.Dmax[B.d] + EPS) return null;
+        if (!soft && (qb > I.Q[B.d] + EPS || cb + sb > I.Dmax[B.d] + EPS)) return null;
         delta += cb - B.cost;
+        if (soft) delta += this.pen(B.d, qb, cb + sb) - this.pen(B.d, B.load, B.dur);
         if (!B.nodes.length && nb.length && this.cnt[B.d] >= I.fleet[B.d]) return null;   // would open a route beyond the fleet
       }
       return delta;
@@ -532,8 +546,14 @@
     }
     bestMove(u, neigh, ops) {
       const I = this.I, ra = this.where[u], A = this.R[ra], an = A.nodes, i = this.pos[u], LA = an.length;
-      let best = null, bd = -1e-7;
-      const cons = (name, delta, rb, na, nb, extra) => { if (delta !== null && delta < bd) { bd = delta; best = Object.assign({ name, delta, ra, rb, na, nb }, extra); } };
+      let best = null, bd = this.worse ? INF : -1e-7;
+      const adm = this.admissible;
+      const cons = (name, delta, rb, na, nb, extra) => {
+        if (delta === null || !(delta < bd)) return;
+        const m = Object.assign({ name, delta, ra, rb, na, nb }, extra);
+        if (adm && !adm(m)) return;
+        bd = delta; best = m;
+      };
       for (const v of neigh) {
         const rb = this.where[v], B = this.R[rb], bn = B.nodes, j = this.pos[v], LB = bn.length;
         if (rb === ra) {
@@ -588,10 +608,13 @@
           if (this.cnt[d] >= I.fleet[d] || LA < 2) continue;
           const na = an.slice(0, i).concat(an.slice(i + 1)), nb = [u];
           const ca = rCost(I, A.d, na), cb = rCost(I, d, nb);
-          if (ca + (A.dur - A.cost) - I.srv[u] > I.Dmax[A.d] + EPS) continue;
-          if (cb + I.srv[u] > I.Dmax[d] + EPS || I.dem[u] > I.Q[d] + EPS) continue;
-          const delta = ca + cb - A.cost;
-          if (delta < bd) { bd = delta; best = { name: 'relocate', kind: 'new', delta, ra, rb: null, na, nb, d }; }
+          let delta = ca + cb - A.cost;
+          if (this.soft) delta += this.pen(A.d, A.load - I.dem[u], ca + (A.dur - A.cost) - I.srv[u]) + this.pen(d, I.dem[u], cb + I.srv[u]) - this.pen(A.d, A.load, A.dur);
+          else {
+            if (ca + (A.dur - A.cost) - I.srv[u] > I.Dmax[A.d] + EPS) continue;
+            if (cb + I.srv[u] > I.Dmax[d] + EPS || I.dem[u] > I.Q[d] + EPS) continue;
+          }
+          if (delta < bd) { const m = { name: 'relocate', kind: 'new', delta, ra, rb: null, na, nb, d }; if (adm && !adm(m)) continue; bd = delta; best = m; }
         }
       }
       return best;
@@ -781,6 +804,8 @@
     'vns-f': { kmax: 6, t0: 0.5 }, 'ig-f': { frac: 0.1, temp: 0.05 },
     'grasppr-f': { alpha: 0.2, elite: 10, pevo: 0.1 }, 'scatter-f': { b: 10, bdiv: 4 },
     'brkga-f': { pop: 30, pe: 0.2, pm: 0.15, restart: 30 }, 'de-f': { np: 20, cr: 0.9, fmin: 0.4, fspan: 0.5 },
+    'tabu-f': { beta0: 1.5, betadiv: 3, tmin: 5, tspan: 5, h: 10, kmax: 40, divfactor: 2 },
+    'ga-f': { mu: 25, lambda: 40, nelite: 4, nclose: 5, target: 0.2, repair: 0.5, divafter: 4000 },
     'alns-f': { w: 0.05, cool: 0.00193, react: 0.1, eta: 0.025, xi: 0.4, qmax: 100, s1: 33, s2: 9, s3: 13, seg: 100 }
   };
   const TUNED_PARAMS = {
@@ -792,11 +817,14 @@
     'vns-f': { kmax: 12, t0: 0.3128 }, 'ig-f': { frac: 0.1107, temp: 0.2143 },
     'grasppr-f': { alpha: 0.2399, elite: 64, pevo: 0.4866 }, 'scatter-f': { b: 12, bdiv: 6 },
     'brkga-f': { pop: 7, pe: 0.2832, pm: 0.0566, restart: 69 }, 'de-f': { np: 10, cr: 0.8071, fmin: 0.0252, fspan: 0.1152 },
+    'tabu-f': { beta0: 0.596, betadiv: 7.0622, tmin: 12, tspan: 40, h: 12, kmax: 21, divfactor: 3.148 },
+    'ga-f': { mu: 7, lambda: 19, nelite: 3, nclose: 14, target: 0.2204, repair: 0.438, divafter: 1900 },
     'alns-f': { w: 0.0966, cool: 0.0101, react: 0.1355, eta: 0.0633, xi: 0.3906, qmax: 83, s1: 23.2075, s2: 38.4836, s3: 35.1109, seg: 130 }
   };
   const STUDY_CONFIG = { sisr: 'literature', ta: 'tuned', rtr: 'tuned', grasp: 'tuned', lns: 'literature', aco: 'tuned', pso: 'tuned',
     'ils-f': 'tuned', 'sa-f': 'tuned', 'vns-f': 'literature', 'ig-f': 'tuned',
-    'grasppr-f': 'tuned', 'scatter-f': 'tuned', 'brkga-f': 'tuned', 'de-f': 'tuned', 'alns-f': 'tuned' };
+    'grasppr-f': 'tuned', 'scatter-f': 'tuned', 'brkga-f': 'tuned', 'de-f': 'tuned', 'alns-f': 'tuned',
+    'tabu-f': 'tuned', 'ga-f': 'literature' };
   function paramsOf(cfg) {
     const m = cfg.mode || 'sisr', set = cfg.defaults || STUDY_CONFIG[m] || 'literature';
     const base = (set === 'tuned' ? TUNED_PARAMS : LITERATURE_PARAMS)[m];
