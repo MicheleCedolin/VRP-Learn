@@ -141,8 +141,8 @@
 <tbody>
 <tr><td>Edge-exchange moves (relocate, swap, 2-opt, Or-opt)</td><td>Classical route-improvement neighbourhoods with efficient feasibility/cost checks.</td><td>Savelsbergh [<a href="#r22">22</a>]</td><td>yes</td></tr>
 <tr><td>2-opt*</td><td>Exchange the tails of two routes.</td><td>Potvin &amp; Rousseau [<a href="#r19">19</a>]</td><td>yes</td></tr>
-<tr><td>CROSS-exchange</td><td>Exchange two <em>segments</em> between routes.</td><td>Taillard et al. [<a href="#r24">24</a>]</td><td>no</td></tr>
-<tr><td>SWAP*</td><td>Swap two customers of different routes, each inserted at its <em>best</em> position in the other route rather than in place.</td><td>Vidal [<a href="#r31">31</a>]</td><td>no</td></tr>
+<tr><td>CROSS-exchange</td><td>Exchange two <em>segments</em> between routes.</td><td>Taillard et al. [<a href="#r24">24</a>]</td><td>partly (segments of 1–2 customers: segment swap)</td></tr>
+<tr><td>SWAP*</td><td>Swap two customers of different routes, each inserted at its <em>best</em> position in the other route rather than in place.</td><td>Vidal [<a href="#r31">31</a>]</td><td>yes</td></tr>
 <tr><td>Granular neighbourhoods</td><td>Only examine pairs of customers that are among each other's <i>k</i> nearest neighbours.</td><td>Toth &amp; Vigo [<a href="#r25">25</a>]</td><td>yes</td></tr>
 </tbody></table>
 
@@ -212,7 +212,7 @@
 <div class="fig" data-fig="twooptstarrev"></div></div>
 <div class="card"><h4>SWAP* <span class="tag sd">SD + MD</span></h4>
 <p>Swap <i>u</i> ∈ A and <i>v</i> ∈ B, but insert each at its cheapest position in the other route (found from the three best insertion positions kept per customer and route), not necessarily where the other customer was. Evaluated for pairs of routes whose customers are close to each other.</p>
-<div class="fig" data-fig="swapstar"></div><p class="meta">[<a href="#r31">31</a>] · described from the literature; not in the Solver.</p></div>
+<div class="fig" data-fig="swapstar"></div><p class="meta">[<a href="#r31">31</a>] · in the Solver (preset Full).</p></div>
 </div>
 
 <h3>5.3 Depot moves (multi-depot only)</h3>
@@ -368,7 +368,7 @@
 <p class="small">Web resources: CVRPLib (galgos.inf.puc-rio.br/cvrplib), including the BKS Challenge page; arXiv:2601.11467 (the XL instances); NEO VRP pages (neo.lcc.uma.es/vrp); STOM-Group/MDVRP-Instances; SINTEF TOP. Citation details were checked against Crossref (DOIs) or the publisher / index pages; for Shaw (1998) and Teoh et al. (2015) we could not confirm a DOI and give none; the cited statements are paraphrased from the abstracts, README files and results tables we could read, not from every full text.</p>
 </div>
 </main>
-<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.1.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
+<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.2.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
 <script src="assets/viz.js"></script>

@@ -115,7 +115,7 @@
           <select id="preset">
             <option value="basic">Basic (relocate, swap, 2-opt, 2-opt*)</option>
             <option value="standard">Standard (+ Or-opt)</option>
-            <option value="full" selected>Full (+ depot moves)</option>
+            <option value="full" selected>Full (+ segment swap, SWAP*, depot moves)</option>
             <option value="custom">Custom</option>
           </select>
           <div class="ops" id="ops"></div>
@@ -187,7 +187,7 @@
   </div>
   <p class="small">The solver is an educational implementation that runs in your browser. Methods marked as tuned use parameters tuned with irace, the others the values of the cited papers (see the method catalogue in the <a href="learn.html#method-catalogue">Learn</a> tab); for large instances or benchmark-quality results use HGS-CVRP, PyVRP or FILO. Best-known values are shown only where we could check them against a published table.</p>
 </main>
-<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.1.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
+<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.2.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
 <script src="assets/instances.js"></script>
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
