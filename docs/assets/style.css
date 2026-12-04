@@ -188,3 +188,7 @@ body:not(.simple) .simpleonly { display: none; }
 .loadmsg { font-size: .88rem; margin: .5rem 0 0; padding: .35rem .6rem; border-radius: 6px; background: var(--code); color: var(--ink); }
 .loadmsg.err { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .results.stale { opacity: .45; }
+.methoddesc .rel { display: block; margin-bottom: .15rem; color: var(--ink); }
+.mtable .mid { display: block; font-family: var(--mono); font-size: .82rem; color: var(--muted); }
+.mtable .try { display: block; font-size: .82rem; margin-top: .2rem; }
+.tag.study { color: var(--ok); border-color: var(--ok); margin-left: 0; }
