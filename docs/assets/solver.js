@@ -7,8 +7,8 @@
   const fmt = (x, d = 1) => (isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const OPNAMES = {
-    relocate: 'Relocate (1 node, also opens new routes)', oropt: 'Or-opt (segments of 2–3)', swap: 'Swap (1–1)',
-    twoopt: '2-opt (intra-route)', twooptstar: '2-opt* (route tails)', routedepot: 'Route → other depot', depotswap: 'Depot swap (2 routes)',
+    relocate: 'Relocate (1 node, also opens new routes)', oropt: 'Or-opt (segments of 2–3)', swap: 'Swap (1–1)', swap2: 'Segment swap (1–2, 2–1, 2–2)',
+    twoopt: '2-opt (intra-route)', twooptstar: '2-opt* (route tails)', swapstar: 'SWAP* (swap, each at its best position)', routedepot: 'Route → other depot', depotswap: 'Depot swap (2 routes)',
   };
   const EFFORT_S = { quick: 2, standard: 6, long: 25 };             // compute seconds per run; the iteration budget is calibrated to it (VRP.calibrate)
   /* the visitor's own method: listed like the built-in ones, but its code runs only in sandboxed workers (see sandboxWorker) */
