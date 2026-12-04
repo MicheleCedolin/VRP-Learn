@@ -444,7 +444,7 @@
   const load = (I, nodes) => nodes.reduce((a, c) => a + I.dem[c], 0);
 
   /* ------------------------------------------------------------------ local search */
-  const OPS = ['relocate', 'oropt', 'swap', 'twoopt', 'twooptstar', 'routedepot', 'depotswap'];
+  const OPS = ['relocate', 'oropt', 'swap', 'swap2', 'twoopt', 'twooptstar', 'swapstar', 'routedepot', 'depotswap'];
   const PRESETS = {
     basic: ['relocate', 'swap', 'twoopt', 'twooptstar'],
     standard: ['relocate', 'oropt', 'swap', 'twoopt', 'twooptstar'],
@@ -489,7 +489,7 @@
       const I = this.I, R = this.R[ri], was = R.nodes.length > 0;
       R.nodes = nodes; let q = 0, s = 0;
       for (let k = 0; k < nodes.length; k++) { const v = nodes[k]; q += I.dem[v]; s += I.srv[v]; this.where[v] = ri; this.pos[v] = k; }
-      R.load = q; R.cost = rCost(I, R.d, nodes); R.dur = R.cost + s;
+      R.load = q; R.cost = rCost(I, R.d, nodes); R.dur = R.cost + s; R.stamp = (R.stamp || 0) + 1;
       const now = nodes.length > 0;
       if (was && !now) this.cnt[R.d]--; else if (!was && now) this.cnt[R.d]++;
     }
@@ -530,6 +530,7 @@
             if (!inq[u]) { inq[u] = 1; queue.push(u); }
           }
         }
+        if (ops.has('swapstar')) { const t = this.swapStarPass(); if (t.length) { t.forEach(push); continue; } }
         if (ops.has('routedepot') || ops.has('depotswap')) {
           const t = this.depotPass(ops); if (t.length) { t.forEach(push); continue; }
         }
@@ -618,6 +619,63 @@
         }
       }
       return best;
+    }
+    /* SWAP* (Vidal 2022): exchange u of route A and v of route B, each inserted at its best position in the other route (in place or among the
+     * three cheapest insertion positions); capacity and duration are checked.  Route pairs: routes of u and of its max(5, k/2) nearest neighbours.
+     * A pair is examined again only after one of its two routes has changed.  Returns the indices of the changed routes. */
+    swapStarPass() {
+      const I = this.I, D = I.D, N = I.N, n = I.n, touched = [], take = Math.max(5, Math.floor(this.nb.length ? this.nb[0].length / 2 : 5));
+      if (!this.ssSeen) this.ssSeen = new Map();
+      const pairs = [], keys = new Set();
+      for (let u = 0; u < n; u++) {
+        const ra = this.where[u]; if (ra < 0) continue;
+        const nb = this.nb[u], m = Math.min(take, nb.length);
+        for (let q = 0; q < m; q++) {
+          const rb = this.where[nb[q]]; if (rb === ra || rb < 0) continue;
+          const lo = Math.min(ra, rb), hi = Math.max(ra, rb), k = lo * 1048576 + hi;
+          if (!keys.has(k)) { keys.add(k); pairs.push([lo, hi, k]); }
+        }
+      }
+      const top3 = (c, R) => {                                 // the three cheapest insertions of c into route R: [cost, position]
+        const nodes = R.nodes, L = nodes.length, dn = n + R.d, out = []; let prev = dn;
+        for (let p = 0; p <= L; p++) { const nxt = p < L ? nodes[p] : dn; out.push([D[prev * N + c] + D[c * N + nxt] - D[prev * N + nxt], p]); prev = nxt; }
+        out.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return out.slice(0, 3);
+      };
+      const bestIns = (inPlace, top, i, R, cost0, rem, svcAfter, d) => {
+        const c = [inPlace]; for (const x of top) if (x[1] !== i && x[1] !== i + 1) c.push(x);
+        c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        for (const x of c) if (cost0 + rem + x[0] + svcAfter <= I.Dmax[d] + EPS) return x;
+        return null;
+      };
+      for (const [ra, rb, k] of pairs) {
+        const A = this.R[ra], B = this.R[rb];
+        if (!A.nodes.length || !B.nodes.length) continue;
+        const st = this.ssSeen.get(k); if (st && st[0] === A.stamp && st[1] === B.stamp) continue;
+        const an = A.nodes, bn = B.nodes, LA = an.length, LB = bn.length, dA = n + A.d, dB = n + B.d, svA = A.dur - A.cost, svB = B.dur - B.cost;
+        const topB = an.map(u => top3(u, B)), topA = bn.map(v => top3(v, A));
+        let best = null, bd = -1e-7;
+        for (let i = 0; i < LA; i++) {
+          const u = an[i], pu = i ? an[i - 1] : dA, nu = i + 1 < LA ? an[i + 1] : dA, remA = D[pu * N + nu] - D[pu * N + u] - D[u * N + nu];
+          for (let j = 0; j < LB; j++) {
+            const v = bn[j];
+            if (A.load - I.dem[u] + I.dem[v] > I.Q[A.d] + EPS || B.load - I.dem[v] + I.dem[u] > I.Q[B.d] + EPS) continue;
+            const pv = j ? bn[j - 1] : dB, nv = j + 1 < LB ? bn[j + 1] : dB, remB = D[pv * N + nv] - D[pv * N + v] - D[v * N + nv];
+            const insA = bestIns([D[pu * N + v] + D[v * N + nu] - D[pu * N + nu], i], topA[j], i, A, A.cost, remA, svA - I.srv[u] + I.srv[v], A.d); if (!insA) continue;
+            const insB = bestIns([D[pv * N + u] + D[u * N + nv] - D[pv * N + nv], j], topB[i], j, B, B.cost, remB, svB - I.srv[v] + I.srv[u], B.d); if (!insB) continue;
+            const delta = remA + insA[0] + remB + insB[0];
+            if (delta < bd) { bd = delta; best = [i, j, insA[1], insB[1]]; }
+          }
+        }
+        if (best) {
+          const [i, j, pA, pB] = best, u = an[i], v = bn[j], na = an.slice(), nbb = bn.slice();
+          na.splice(i, 1); nbb.splice(j, 1);
+          na.splice(pA <= i ? pA : pA - 1, 0, v); nbb.splice(pB <= j ? pB : pB - 1, 0, u);
+          this.setNodes(ra, na); this.setNodes(rb, nbb);
+          this.stats.swapstar = (this.stats.swapstar || 0) + 1; touched.push(ra, rb);
+        }
+        this.ssSeen.set(k, [this.R[ra].stamp, this.R[rb].stamp]);
+      }
+      return touched;
     }
     depotPass(ops) {
       const I = this.I, touched = [];
@@ -987,7 +1045,7 @@
     };
   }
 
-  return { VERSION: '1.1.0', mulberry32, parseInstance, parseCordeau, parseVRPLIB, parseCSV, parseMatrixTable, checkMatrix, layoutFromMatrix, haversineKm, generate, finish, solCost, rCost, violations, savings, sweep, nearestNeighbour,
+  return { VERSION: '1.2.0', mulberry32, parseInstance, parseCordeau, parseVRPLIB, parseCSV, parseMatrixTable, checkMatrix, layoutFromMatrix, haversineKm, generate, finish, solCost, rCost, violations, savings, sweep, nearestNeighbour,
     localSearch, neighbours, createSearch, createJob, commonStart, LITERATURE_PARAMS, TUNED_PARAMS, STUDY_CONFIG, compileCustom, setCustom, copySol, OPS, PRESETS, excess, repairFleet, engines, METHODS: {},
     internals: { LS, rCost, solCost, excess, copySol, feasibleRoute, neighbours, localSearch, repairFleet, nearestDepot, mulberry32, load, now, PEN, EPS, INF, PRESETS, ruinRecreate } };
 });
