@@ -14,7 +14,7 @@ VRP-Learn is a free web application for the capacitated vehicle routing problem 
 2. **Press Solve**: the solver tries several times and keeps improving the routes for a few seconds.
 3. **Read the result**: the map of the best routes, the total distance, how fast the cost fell, and how much the tries differ. Download the map (PNG), the best solution or the table of runs (CSV).
 
-**Simple** mode shows only these steps. **Expert** mode adds 20 search methods, an equal-time comparison of several methods, seeds, iteration budgets and local-search operators.
+**Simple** mode shows only these steps. **Expert** mode adds 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), an equal-time comparison of several methods, seeds, iteration budgets and local-search operators.
 
 ### Your own data
 
@@ -36,11 +36,11 @@ CVRPLIB `.vrp` files and Cordeau MDVRP files are accepted too.
 
 ## What is in the Learn guide
 
-The mathematical models (CVRP and MDVRP), the family of variants, what changes with several depots, construction heuristics, local-search operators with animations, a catalogue of the 20 search methods with their sources, benchmark data sets, open-source solvers, and open research directions. Every citation is listed with its DOI where one could be confirmed ([`references.bib`](references.bib)).
+The mathematical models (CVRP and MDVRP), the family of variants, what changes with several depots, construction heuristics, local-search operators with animations, a catalogue of the 31 search methods with their sources, benchmark data sets, open-source solvers, and open research directions. Every citation is listed with its DOI where one could be confirmed ([`references.bib`](references.bib)).
 
 ## Scope and limits
 
-The solver is an educational implementation. It is written from the cited papers. Every method has a compact variant; the upgraded variants of the accompanying study (suffix -f in the method list, for example the iterated local search ILS-RVND) are being added next to them. Each method runs with the parameter set it had in the study: the values tuned with irace (López-Ibáñez et al., 2016) on the reference C++ implementation where they were better on test instances, the values of the cited papers otherwise; the method catalogue of the Learn guide marks the tuned ones. It does not aim to reproduce published results; for large instances or benchmark-quality solutions use a specialised solver such as HGS-CVRP, PyVRP or FILO (links in the Learn guide). Best-known values are shown only where they could be checked against a published table.
+The solver is an educational implementation. It is written from the cited papers. Eleven methods have two variants: a compact teaching variant and the upgraded variant used in the accompanying study (suffix -f, for example `ils-f`, the iterated local search ILS-RVND). The study compares 19 methods: the 11 upgraded variants and the 8 methods that have one variant only (sisr, ta, rtr, grasp, msls, lns, aco, pso). The random-key random search (rkrs) is a control that the Solver keeps for teaching. Each method runs with the parameter set it had in the study: the values tuned with irace (López-Ibáñez et al., 2016) on the reference C++ implementation where they were better on test instances, the values of the cited papers otherwise; the method catalogue of the Learn guide marks the tuned ones. It does not aim to reproduce published results; for large instances or benchmark-quality solutions use a specialised solver such as HGS-CVRP, PyVRP or FILO (links in the Learn guide). Best-known values are shown only where they could be checked against a published table.
 
 ## Repository
 

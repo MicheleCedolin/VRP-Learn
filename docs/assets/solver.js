@@ -114,11 +114,16 @@
     $('bench').appendChild(og);
   });
 
-  document.querySelectorAll('.seg [data-src]').forEach(b => b.addEventListener('click', () => {
-    src = b.dataset.src;
-    document.querySelectorAll('.seg [data-src]').forEach(x => x.classList.toggle('on', x === b));
+  /* the source tabs and every instance control load the new instance at once (a stale instance is never solved by mistake) */
+  function selectSrc(s, load) {
+    src = s;
+    document.querySelectorAll('.seg [data-src]').forEach(x => x.classList.toggle('on', x.dataset.src === s));
     $('boxBench').hidden = src !== 'bench'; $('boxRandom').hidden = src !== 'random'; $('boxFile').hidden = src !== 'file';
-  }));
+    if (!load) return;
+    if (src === 'file' && !$('file').files[0]) setStale('Choose a file: it is loaded as soon as you pick it.', false);
+    else loadInstance();
+  }
+  document.querySelectorAll('.seg [data-src]').forEach(b => b.addEventListener('click', () => selectSrc(b.dataset.src, true)));
   document.querySelectorAll('#axisSeg [data-axis]').forEach(b => b.addEventListener('click', () => {
     axis = b.dataset.axis;
     document.querySelectorAll('#axisSeg [data-axis]').forEach(x => x.classList.toggle('on', x === b)); drawConv();
@@ -126,32 +131,51 @@
   $('zoom').addEventListener('change', drawConv);
 
   const status = msg => { $('status').textContent = msg; };
+  /* the instance on screen is not the selected one (a load failed or is pending): Solve is disabled and the results are dimmed */
+  let stale = false;
+  function setStale(msg, isError) {
+    stale = true; $('solve').disabled = true;
+    $('loadMsg').textContent = msg; $('loadMsg').hidden = !msg; $('loadMsg').classList.toggle('err', !!isError);
+    document.querySelector('.results').classList.toggle('stale', !!I);
+  }
+  function clearStale() { stale = false; $('loadMsg').hidden = true; $('loadMsg').textContent = ''; $('loadMsg').classList.remove('err'); document.querySelector('.results').classList.remove('stale'); }
 
   /* ------------------------------------------------------------------ instance */
+  let loadSeq = 0;
   async function loadInstance() {
     stopSolve(true);
+    const my = ++loadSeq;
     try {
-      status('Loading…');
+      status('Loading…'); setStale('', false);
       if (src === 'bench') {
         const e = catalogue.find(x => x.name === $('bench').value);
-        const r = await fetch(e.url); if (!r.ok) throw new Error('HTTP ' + r.status + ' from ' + new URL(e.url).host);
-        I = VRP.parseInstance(await r.text(), e.name); entry = e;
+        const r = await fetch(e.url); if (!r.ok) throw new Error('HTTP ' + r.status + ' from ' + new URL(e.url, location.href).host);
+        const text = await r.text(); if (my !== loadSeq) return;
+        I = VRP.parseInstance(text, e.name); entry = e;
       } else if (src === 'file') {
-        const f = $('file').files[0]; if (!f) { status('Choose a file first.'); return; }
-        const mf = $('matrix').files[0], mtext = mf ? await mf.text() : '';
-        I = VRP.parseInstance(await f.text(), f.name, { capacity: +$('csvQ').value, matrix: mtext }); entry = null;
-        if (mf && !(I.meta && I.meta.csv)) throw new Error('a separate distance matrix can only be combined with a CSV table (a .vrp file carries its own distances)');
+        const f = $('file').files[0]; if (!f) { status(''); setStale('Choose a file first.', false); return; }
+        const mf = $('matrix').files[0], mtext = mf ? await mf.text() : '', ftext = await f.text(); if (my !== loadSeq) return;
+        const J = VRP.parseInstance(ftext, f.name, { capacity: +$('csvQ').value, matrix: mtext });
+        if (mf && !(J.meta && J.meta.csv)) throw new Error('a separate distance matrix can only be combined with a CSV table (a .vrp file carries its own distances)');
+        I = J; entry = null;
       } else {
         const t = Math.max(1, +$('t').value);
         I = VRP.generate(clamp(+$('n').value, 10, 400), t, +$('gseed').value, { routeSize: +$('rs').value, clustered: $('clustered').checked }); entry = null;
       }
-      runs = []; viewIdx = -1; cmpMode = false; hiMethod = null; setTableMode(); showInfo(); drawAll(); $('solve').disabled = false;
+      runs = []; viewIdx = -1; cmpMode = false; hiMethod = null; clearStale(); setTableMode(); showInfo(); drawAll(); $('solve').disabled = false;
       status('Loaded ' + I.name + ' (' + I.n + ' customers, ' + I.t + (I.t === 1 ? ' depot' : ' depots') + (I.meta && I.meta.autoCapacity ? ', vehicle capacity set automatically to ' + I.Q[0] : '') + (I.meta && I.meta.matrix ? ', distances from the matrix' : I.meta && I.meta.geo ? ', great-circle distances in km' : '') + '). Press Solve.' +
         (I.meta && I.meta.layout === 'computed' ? ' The map positions are computed from the distances and are approximate.' : '') +
         (I.n > 500 ? ' Large instance: the browser engine is slow beyond about 500 customers, so start with the quick effort.' : ''));
-    } catch (e) { status('Could not load the instance: ' + e.message + (src === 'bench' ? ' (examples need the page to be opened from the website, not from a saved file)' : src === 'file' ? '. Check the file against the template.' : '')); }
+    } catch (e) {
+      if (my !== loadSeq) return;
+      const msg = 'Could not load the instance: ' + e.message + (src === 'bench' ? ' (examples need the page to be opened from the website, not from a saved file)' : src === 'file' ? '. Check the file against the template.' : '');
+      status(msg); setStale(msg + (I ? ' The results below belong to ' + I.name + ', the last instance that loaded.' : ''), true);
+    }
   }
   $('load').addEventListener('click', loadInstance);
+  $('bench').addEventListener('change', loadInstance);
+  ['file', 'matrix', 'csvQ'].forEach(id => $(id).addEventListener('change', () => { if ($('file').files[0]) loadInstance(); else setStale('Choose a file first.', false); }));
+  ['n', 't', 'gseed', 'rs', 'clustered'].forEach(id => $(id).addEventListener('change', loadInstance));
 
   function showInfo() {
     const n = I.n; let dem = 0; for (let c = 0; c < n; c++) dem += I.dem[c];
@@ -218,7 +242,7 @@
   const setTableMode = () => { $('runsCard').style.gridColumn = cmpMode ? '1 / -1' : ''; $('runTable').classList.toggle('single', !cmpMode); $('rankCard').hidden = !cmpMode; $('axisSeg').hidden = cmpMode; };
 
   async function solve() {
-    if (!I || solving) return;
+    if (!I || solving || stale) return;
     const R = clamp(Math.round(+$('runs').value) || 1, 1, 50), seed0 = Math.round(+$('seed').value) || 0;
     const cmp = $('compare').checked, methods = cmp ? cmpSelected() : [$('method').value];
     if (!methods.length) { status('Select at least one method to compare.'); return; }
@@ -246,7 +270,7 @@
         if (!cmpMode) $('iters').value = iters[methods[0]];
       }
     } catch (e) {
-      if (my === session) { solving = false; $('solve').disabled = false; $('stop').disabled = true; status('Could not size the budget: ' + e.message); }
+      if (my === session) { solving = false; $('solve').disabled = !I || stale; $('stop').disabled = true; status('Could not size the budget: ' + e.message); }
       return;
     }
     if (my !== session) return;
@@ -279,7 +303,7 @@
   function checkAllDone() {
     $('prog').value = runs.filter(finalStatus).length;
     if (!runs.every(finalStatus)) return;
-    solving = false; $('solve').disabled = false; $('stop').disabled = true; $('prog').hidden = true;
+    solving = false; $('solve').disabled = !I || stale; $('stop').disabled = true; $('prog').hidden = true;
     if (runner) { runner.terminate(); runner = null; }
     const f = statRuns(); const el = (performance.now() - tStart) / 1000;
     const cut = runs.some(r => r.status === 'stopped' || r.status === 'skipped');
@@ -296,7 +320,7 @@
     if (!silent) status('Stopping…');
     if (silent || !runner) {
       if (runner) runner.terminate();
-      runner = null; solving = false; $('solve').disabled = !I; $('stop').disabled = true; $('prog').hidden = true;
+      runner = null; solving = false; $('solve').disabled = !I || stale; $('stop').disabled = true; $('prog').hidden = true;
       if (!silent) { status(runs.some(r => r.sol) ? 'Stopped.' : 'Stopped before the runs started.'); schedule(); }
     } else checkAllDone();
   }
@@ -733,7 +757,7 @@
     drawAll();
     await loadInstance();
     if (!I) {                                         // offline: fall back to a generated instance
-      document.querySelector('[data-src="random"]').click(); await loadInstance();
+      selectSrc('random', false); await loadInstance();
       status('Benchmark download failed; using a random instance instead. ' + $('status').textContent);
     }
     if (q.get('solve') === '1' && I) solve();

@@ -7,15 +7,15 @@
      "Your own method" box, whose code is compiled inside a worker started from a Blob; that worker inherits this policy, so
      pasted code cannot contact another host (connect-src 'self'). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>VRP Solver: single- and multi-depot</title>
+<title>VRP-Learn · Solver for single- and multi-depot routing</title>
 <meta name="description" content="Plan delivery routes in your browser: pick an example, generate random customers or upload your own table, press Solve and see the routes. Free, nothing is uploaded.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="VRP Solver: plan vehicle routes in your browser">
-<meta property="og:description" content="Pick an example or upload your own customers, press Solve and see the routes, the convergence and the spread over runs. 20 search methods, single and multiple depots.">
+<meta property="og:title" content="VRP-Learn: plan vehicle routes in your browser">
+<meta property="og:description" content="Pick an example or upload your own customers, press Solve and see the routes, the convergence and the spread over runs. The 19 search methods of the accompanying study plus compact teaching variants, single and multiple depots.">
 <meta property="og:url" content="https://michelecedolin.github.io/VRP-Learn/">
 <meta property="og:image" content="https://michelecedolin.github.io/VRP-Learn/assets/preview.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:,">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -35,19 +35,20 @@
       <li><b>Press Solve.</b> The solver tries several times, each with different random choices, and keeps improving the routes for a few seconds.</li>
       <li><b>Read the result.</b> The map shows the best routes found (one colour per route, or per depot when there are several; squares are depots). <i>Best cost</i> is the total distance driven. The charts show how quickly the cost fell and how much the tries differ.</li>
     </ol>
-    <p class="small">Switch to <b>Expert</b> to choose among 20 search methods, compare them at equal compute time, and set seeds, iterations and local-search operators. The <a href="learn.html">Learn</a> tab explains the models and methods.</p>
+    <p class="small">Switch to <b>Expert</b> to choose among 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), compare them at equal compute time, and set seeds, iterations and local-search operators. The <a href="learn.html">Learn</a> tab explains the models and methods.</p>
   </details>
   <div class="modebar"><span class="seg" id="modeSeg" role="tablist" aria-label="Interface mode"><button type="button" class="on" data-mode="simple" role="tab">Simple</button><button type="button" data-mode="expert" role="tab">Expert</button></span></div>
 
   <div class="app">
     <div class="controls">
       <div class="panel">
-        <h3>1 · Instance</h3>
+        <h2>1 · Instance</h2>
         <div class="seg" role="tablist" aria-label="Instance source">
           <button type="button" class="on" data-src="bench" role="tab">Example</button>
           <button type="button" data-src="random" role="tab">Random</button>
           <button type="button" data-src="file" role="tab">Upload</button>
         </div>
+        <p class="loadmsg" id="loadMsg" role="alert" hidden></p>
         <div id="boxBench">
           <label for="bench">Example (benchmark instance)</label>
           <select id="bench"></select>
@@ -72,12 +73,12 @@
           <p class="small"><b>Distance matrix:</b> a square table with one row and one column per location, in the order of the rows of your CSV table (for example road distances or travel times from your own tool). It must be symmetric; the <code>x</code> and <code>y</code> columns then only place the points on the map and may be left out. <a href="#" id="dlMatrix">Download a matching template</a>. Nothing is uploaded: your files stay in your browser.</p>
           <p class="small adv">Also accepted: CVRPLIB <code>.vrp</code> (single depot; <code>EUC_2D</code>, or <code>EXPLICIT</code> with a full or triangular matrix; route-duration limit and service time are read) and Cordeau MDVRP files (<code>p01…</code>).</p>
         </div>
-        <div class="btns"><button id="load" type="button">Load instance</button></div>
+        <div class="btns"><button id="load" type="button" class="secondary">Reload instance</button></div>
         <dl id="info" class="info"></dl>
       </div>
 
       <div class="panel">
-        <h3>2 · Method and time</h3>
+        <h2>2 · Method and time</h2>
         <label for="method">Search method <span class="small simpleonly">(not sure? keep the default)</span></label>
         <select id="method"></select>
         <p class="small methoddesc adv" id="methodDesc"></p>
@@ -122,7 +123,7 @@
       </div>
 
       <div class="panel">
-        <h3>3 · Solve</h3>
+        <h2>3 · Solve</h2>
         <div class="row">
           <div><label for="runs" title="Each run starts from different random choices; more runs give a more reliable result">Number of tries (runs)</label><input id="runs" type="number" min="1" max="50" value="5"></div>
           <div class="adv"><label for="seed">First seed</label><input id="seed" type="number" value="1"></div>
@@ -148,13 +149,13 @@
 
       <div class="cards">
         <section class="card">
-          <h3>Routes <span class="small" id="mapCap"></span></h3>
+          <h2>Routes <span class="small" id="mapCap"></span></h2>
           <canvas id="map" width="900" height="640" role="img" aria-label="Map of the customers, depots and routes"></canvas>
           <div class="legend" id="mapLegend"></div>
           <div class="btns"><button id="dlMap" type="button" class="secondary" disabled>Download map (PNG)</button></div>
         </section>
         <section class="card">
-          <h3>Convergence <span class="small">(best cost so far)</span></h3>
+          <h2>Convergence <span class="small">(best cost so far)</span></h2>
           <div class="ctl">
             <span class="seg small" id="axisSeg"><button type="button" class="on" data-axis="iter">iterations</button><button type="button" data-axis="time">time</button></span>
             <label class="chk"><input id="zoom" type="checkbox"> zoom on the converged part</label>
@@ -164,17 +165,17 @@
           <div class="btns"><button id="dlConv" type="button" class="secondary" disabled>Download chart (PNG)</button></div>
         </section>
         <section class="card">
-          <h3>Final cost per run <span class="small">(mean ± sd)</span></h3>
+          <h2>Final cost per run <span class="small">(mean ± sd)</span></h2>
           <canvas id="disp" width="900" height="520" role="img" aria-label="Final cost of every run with mean and standard deviation"></canvas>
           <p class="small" id="dispNote"></p>
         </section>
         <section class="card" id="rankCard" hidden>
-          <h3>Method ranking <span class="small">(click a row to draw that method's best run)</span></h3>
+          <h2>Method ranking <span class="small">(click a row to draw that method's best run)</span></h2>
           <div class="tablewrap"><table id="rankTable"><thead><tr><th>#</th><th>method</th><th class="num">mean</th><th class="num">sd</th><th class="num">best</th><th class="num" title="gap of the mean to the best-known value">gap % (mean)</th><th class="num">time s</th><th class="num">iterations</th><th class="num">runs</th></tr></thead><tbody></tbody></table></div>
           <p class="small" id="rankNote"></p>
         </section>
         <section class="card" id="runsCard">
-          <h3>Runs <span class="small">(click a row to draw its routes)</span></h3>
+          <h2>Runs <span class="small">(click a row to draw its routes)</span></h2>
           <div class="tablewrap"><table id="runTable"><thead><tr><th class="mcol">method</th><th>#</th><th>seed</th><th class="num">cost</th><th class="num">gap %</th><th class="num">routes</th><th class="num">time s</th><th class="num" title="time at which the final best solution was found">found s</th><th title="feasible?">ok</th></tr></thead><tbody></tbody></table></div>
           <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button></div>
           <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>.</p>

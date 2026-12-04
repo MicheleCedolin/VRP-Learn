@@ -62,4 +62,20 @@ test('catalogue.js renders all methods with resolvable links', () => {
   for (const g of Object.values(V.METHOD_GROUPS)) assert.ok(host.innerHTML.includes(g.replace(/&/g, '&amp;')), g);
 });
 
+test('method counts written in the pages match the method catalogue', () => {
+  const ids = Object.keys(V.METHODS).filter(id => id !== 'custom'), up = ids.filter(id => /-f$/.test(id));
+  const tuned = Object.values(V.STUDY_CONFIG).filter(x => x === 'tuned').length;
+  const words = { 14: 'fourteen' };
+  assert.strictEqual(V.STUDY_METHODS.length, 19);
+  assert.deepStrictEqual(V.STUDY_METHODS.slice().sort(), Object.keys(V.STUDY_CONFIG).concat(['msls']).sort(), 'study set = methods with a study configuration + msls');
+  V.STUDY_METHODS.forEach(id => assert.ok(V.METHODS[id], id));
+  up.forEach(id => assert.ok(V.STUDY_METHODS.includes(id) && V.METHODS[id.slice(0, -2)], id + ': upgraded variant in the study with a compact twin'));
+  const index = fs.readFileSync(path.join(root, 'docs', 'index.html'), 'utf8'), readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  for (const [name, text] of [['index.html', index], ['README.md', readme]])
+    assert.ok(text.includes(ids.length + ' search methods (the ' + V.STUDY_METHODS.length + ' of the accompanying study, ' + up.length + ' compact teaching variants'), name);
+  assert.ok(html.includes('E. The ' + ids.length + ' search methods of the Solver'), 'learn.html heading');
+  assert.ok(html.includes('marks the ' + (words[tuned] || tuned) + ' methods whose values come from automatic configuration'), 'learn.html tuned count ' + tuned);
+  assert.ok(!/\b20 (search )?methods\b/.test(index + html + readme), 'stale "20 methods"');
+});
+
 console.log(passed + ' passed');
