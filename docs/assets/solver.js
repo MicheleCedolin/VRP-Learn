@@ -16,6 +16,12 @@
     desc: 'Your own JavaScript method from the box “Your own method” below. The Solver checks every solution it reports and keeps the best feasible one.' };
   VRP.METHOD_GROUPS.X = 'Your own method';
   const GROUPS = ['A', 'B', 'C', 'D', 'E', 'X'], CORE = ['sisr', 'sa', 'tabu', 'vns', 'alns', 'ga'], MIDS = Object.keys(VRP.METHODS), REF = VRP.REF_SHORT || {};
+  /* compact / upgraded twins (ils and ils-f, ...) and the 19 methods of the accompanying study */
+  const STUDY = VRP.STUDY_METHODS || [], UPG = MIDS.filter(id => /-f$/.test(id) && VRP.METHODS[id.slice(0, -2)]);
+  const twinOf = id => (/-f$/.test(id) ? (VRP.METHODS[id.slice(0, -2)] ? id.slice(0, -2) : null) : VRP.METHODS[id + '-f'] ? id + '-f' : null);
+  const PAIRS = [].concat(...UPG.map(id => [id.slice(0, -2), id]));
+  const COMPARE_SETS = { all: () => MIDS.filter(id => id !== 'custom'), core: () => CORE, study: () => STUDY, pairs: () => PAIRS };
+  const optLabel = id => (id === 'custom' ? VRP.METHODS[id].label : id + ' · ' + VRP.METHODS[id].label);
   const MCOL = i => css('--c' + (i % 6 + 1)), MDASH = [[], [7, 3], [2, 3]];          // colour and dash style of the i-th compared method (6 colours x 3 dashes)
   const catalogue = window.VRP_INSTANCES || [];
 
@@ -43,14 +49,14 @@
   /* ---- methods: grouped list, description, compare mode */
   GROUPS.forEach(g => {
     const og = document.createElement('optgroup'); og.label = VRP.METHOD_GROUPS[g];
-    MIDS.filter(id => VRP.METHODS[id].group === g).forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = VRP.METHODS[id].label; og.appendChild(o); });
+    MIDS.filter(id => VRP.METHODS[id].group === g).forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = optLabel(id); og.appendChild(o); });
     $('method').appendChild(og);
   });
   $('method').value = 'sisr';
   GROUPS.forEach(g => {
     const box = document.createElement('div'); box.className = 'cmpgrp'; box.innerHTML = '<b>' + VRP.METHOD_GROUPS[g] + '</b>';
     MIDS.filter(id => VRP.METHODS[id].group === g).forEach(id => {
-      const l = document.createElement('label'); l.className = 'chk'; l.innerHTML = '<input type="checkbox" data-m="' + id + '"> ' + VRP.METHODS[id].label; box.appendChild(l);
+      const l = document.createElement('label'); l.className = 'chk'; l.innerHTML = '<input type="checkbox" data-m="' + id + '"> ' + optLabel(id); box.appendChild(l);
     });
     $('cmpList').appendChild(box);
   });
@@ -58,10 +64,24 @@
   const cmpSelected = () => MIDS.filter(id => cmpChecks().some(c => c.dataset.m === id && c.checked));
   const setCmp = ids => { const set = new Set(ids); cmpChecks().forEach(c => { c.checked = set.has(c.dataset.m); }); updateEst(); };
   function describeMethod() {
-    const m = VRP.METHODS[$('method').value];
+    const id = $('method').value, m = VRP.METHODS[id], tw = twinOf(id);
     const refs = m.refs.map(k => '<a href="learn.html#ref-' + k + '">' + (REF[k] || k) + '</a>').join('; ');
-    $('methodDesc').innerHTML = m.desc + ' <i>One iteration = ' + m.unit + '.</i> Parameters: ' + m.params + '. ' + (refs ? '<span class="refs">' + refs + '</span>' : $('method').value === 'custom' ? '' : '<span class="refs">Control baseline, not a published method.</span>');
+    const pick = x => '<a href="#" data-pick="' + x + '"><b>' + x + '</b></a>';
+    let rel = '';
+    if (tw && /-f$/.test(id)) rel = 'Upgraded variant, used in the accompanying study. Compact teaching variant: ' + pick(tw) + '.';
+    else if (tw) rel = 'Compact teaching variant. The accompanying study uses the upgraded variant ' + pick(tw) + '.';
+    else if (STUDY.includes(id)) rel = 'One of the 19 methods of the accompanying study.';
+    if (tw) rel += ' <a href="#" data-pair="' + (/-f$/.test(id) ? tw + ',' + id : id + ',' + tw) + '">Compare the two</a>.';
+    $('methodDesc').innerHTML = (rel ? '<span class="rel">' + rel + '</span> ' : '') + m.desc + ' <i>One iteration = ' + m.unit + '.</i> Parameters: ' + m.params + '. ' +
+      (refs ? '<span class="refs">' + refs + '</span>' : id === 'custom' ? '' : '<span class="refs">Control baseline, not a published method.</span>') +
+      (id === 'custom' ? '' : '<span class="refs"><a href="learn.html#m-' + id + '">More in the Learn catalogue</a></span>');
   }
+  $('methodDesc').addEventListener('click', e => {
+    const a = e.target.closest('a[data-pick], a[data-pair]'); if (!a) return;
+    e.preventDefault();
+    if (a.dataset.pick) { $('method').value = a.dataset.pick; describeMethod(); $('method').dispatchEvent(new Event('change')); }
+    else { $('compare').checked = true; setMode(); setCmp(a.dataset.pair.split(',')); $('compare').dispatchEvent(new Event('change')); }
+  });
   function updateEst() {
     const cmp = $('compare').checked, ms = cmp ? cmpSelected().length : 1, R = clamp(Math.round(+$('runs').value) || 1, 1, 50), W = clamp(Math.round(+$('workers').value) || 1, 1, 16), secs = EFFORT_S[$('effort').value];
     const jobs = ms * R, conc = Math.min(W, Math.max(1, jobs));
@@ -71,7 +91,7 @@
   }
   function setMode() {
     const cmp = $('compare').checked;
-    $('cmpBox').hidden = !cmp; $('method').disabled = cmp;
+    $('cmpBox').hidden = !cmp; $('method').disabled = cmp; $('methodDesc').hidden = cmp;
     $('effort').querySelector('option[value=custom]').disabled = cmp;
     if (cmp && $('effort').value === 'custom') $('effort').value = 'standard';
     $('iters').disabled = cmp; $('itersNote').textContent = cmp ? '(set per method)' : '';
@@ -80,8 +100,7 @@
   }
   $('method').addEventListener('change', describeMethod);
   $('compare').addEventListener('change', setMode);
-  $('cmpAll').addEventListener('click', () => setCmp(MIDS.filter(id => id !== 'custom')));      // all built-in methods
-  $('cmpCore').addEventListener('click', () => setCmp(CORE));
+  document.querySelectorAll('#cmpBox [data-set]').forEach(b => b.addEventListener('click', () => setCmp(COMPARE_SETS[b.dataset.set]())));
   $('cmpNone').addEventListener('click', () => setCmp([]));
   $('cmpList').addEventListener('change', updateEst);
   $('effort').addEventListener('change', updateEst);
@@ -735,7 +754,7 @@
   window.addEventListener('resize', schedule);
 
   /* ------------------------------------------------------------------ start-up; optional URL parameters:
-   * ?inst=p01 (benchmark) &method=<id> &effort=quick|standard|long &iters=N (custom) &compare=all|core|id,id,… &runs=N &seed=N &workers=N &solve=1 */
+   * ?inst=p01 (benchmark) &method=<id> &effort=quick|standard|long &iters=N (custom) &compare=all|core|study|pairs|id,id,… &runs=N &seed=N &workers=N &solve=1 */
   (async function init() {
     const q = new URLSearchParams(location.search);
     const expertParams = ['method', 'iters', 'compare', 'seed', 'workers'].some(k => q.get(k));
@@ -749,7 +768,7 @@
     if (q.get('iters')) { $('iters').value = q.get('iters'); $('effort').value = 'custom'; }
     if (q.get('compare')) {
       const c = q.get('compare'); $('compare').checked = true; setMode();
-      setCmp(c === 'all' ? MIDS.filter(id => id !== 'custom') : c === 'core' || c === '1' ? CORE : c.split(',').filter(x => VRP.METHODS[x]));
+      setCmp(COMPARE_SETS[c] ? COMPARE_SETS[c]() : c === '1' ? CORE : c.split(',').filter(x => VRP.METHODS[x]));
     }
     if (q.get('runs')) $('runs').value = q.get('runs');
     if (q.get('seed')) $('seed').value = q.get('seed');
