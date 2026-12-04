@@ -778,7 +778,10 @@
     aco: { alpha: 1, beta: 3, rho: 0.1, ants: 10 },
     pso: { w0: 0.9, w1: 0.4, c1: 1.5, c2: 1.5, vmax: 0.5, swarm: 20 },
     'ils-f': { pmin: 2, prange: 3, failfactor: 5, alpha: 0.3 }, 'sa-f': { resetfactor: 20, tfloor: 0.002 },
-    'vns-f': { kmax: 6, t0: 0.5 }, 'ig-f': { frac: 0.1, temp: 0.05 }
+    'vns-f': { kmax: 6, t0: 0.5 }, 'ig-f': { frac: 0.1, temp: 0.05 },
+    'grasppr-f': { alpha: 0.2, elite: 10, pevo: 0.1 }, 'scatter-f': { b: 10, bdiv: 4 },
+    'brkga-f': { pop: 30, pe: 0.2, pm: 0.15, restart: 30 }, 'de-f': { np: 20, cr: 0.9, fmin: 0.4, fspan: 0.5 },
+    'alns-f': { w: 0.05, cool: 0.00193, react: 0.1, eta: 0.025, xi: 0.4, qmax: 100, s1: 33, s2: 9, s3: 13, seg: 100 }
   };
   const TUNED_PARAMS = {
     sisr: { cbar: 17.026, lmax: 17, alpha: 0.0024, blink: 0.0249, t0: 1.2649, tf: 0.0103 },
@@ -786,10 +789,14 @@
     aco: { alpha: 3.5482, beta: 6.0817, rho: 0.2683, ants: 11 },
     pso: { w0: 0.7427, w1: 0.3096, c1: 1.2961, c2: 2.101, vmax: 0.197, swarm: 42 },
     'ils-f': { pmin: 2, prange: 47, failfactor: 12.67, alpha: 0.0011 }, 'sa-f': { resetfactor: 7.3221, tfloor: 0.0307 },
-    'vns-f': { kmax: 12, t0: 0.3128 }, 'ig-f': { frac: 0.1107, temp: 0.2143 }
+    'vns-f': { kmax: 12, t0: 0.3128 }, 'ig-f': { frac: 0.1107, temp: 0.2143 },
+    'grasppr-f': { alpha: 0.2399, elite: 64, pevo: 0.4866 }, 'scatter-f': { b: 12, bdiv: 6 },
+    'brkga-f': { pop: 7, pe: 0.2832, pm: 0.0566, restart: 69 }, 'de-f': { np: 10, cr: 0.8071, fmin: 0.0252, fspan: 0.1152 },
+    'alns-f': { w: 0.0966, cool: 0.0101, react: 0.1355, eta: 0.0633, xi: 0.3906, qmax: 83, s1: 23.2075, s2: 38.4836, s3: 35.1109, seg: 130 }
   };
   const STUDY_CONFIG = { sisr: 'literature', ta: 'tuned', rtr: 'tuned', grasp: 'tuned', lns: 'literature', aco: 'tuned', pso: 'tuned',
-    'ils-f': 'tuned', 'sa-f': 'tuned', 'vns-f': 'literature', 'ig-f': 'tuned' };
+    'ils-f': 'tuned', 'sa-f': 'tuned', 'vns-f': 'literature', 'ig-f': 'tuned',
+    'grasppr-f': 'tuned', 'scatter-f': 'tuned', 'brkga-f': 'tuned', 'de-f': 'tuned', 'alns-f': 'tuned' };
   function paramsOf(cfg) {
     const m = cfg.mode || 'sisr', set = cfg.defaults || STUDY_CONFIG[m] || 'literature';
     const base = (set === 'tuned' ? TUNED_PARAMS : LITERATURE_PARAMS)[m];
