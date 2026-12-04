@@ -1136,6 +1136,185 @@
     };
   };
 
+  /* ================================================================== upgraded variants (suffix -f), phase 4: tabu-f, ga-f (penalised search) */
+  /* tabu-f: granular tabu search (Toth & Vigo 2003) with penalised capacity and duration (Gendreau, Hertz & Laporte 1994).  Only moves that create
+   * an arc no longer than theta = beta x z0 / (n + K0) are examined (3 to kmax neighbours per customer); the best admissible move is executed even if
+   * it worsens the solution.  An arc removed by a move may not be re-created for tmin + U[0, tspan] iterations unless the move leads below the best
+   * cost (aspiration).  Excess load and duration are priced; each penalty is doubled when the last h solutions all violated it and halved when none
+   * did.  After divfactor x n iterations without a new best, beta = betadiv for n/2 iterations.  The best move of every customer is cached and
+   * recomputed only when a route it involves has changed; all caches are refreshed every h iterations.  One iteration = one executed move. */
+  E['tabu-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), n = I.n, N = I.N, D = I.D;
+    const P = Object.assign({ beta0: 1.5, betadiv: 3, tmin: 5, tspan: 5, h: 10, kmax: 40, divfactor: 2 }, env.params);
+    const kMin = 3, kMax = Math.max(kMin, Math.round(P.kmax)), tMin = Math.round(P.tmin), tSpan = Math.max(0, Math.round(P.tspan)), h = Math.max(1, Math.round(P.h));
+    const divAfter = Math.max(100, Math.floor(P.divfactor * n)), divLen = Math.max(25, Math.floor(n / 2));
+    const ops = new Set(['relocate', 'oropt', 'swap', 'swap2', 'twoopt', 'twooptstar']);
+    const ls = new LS(I, init, null); ls.worse = true;
+    const K0 = init.routes.filter(r => r.nodes.length).length, arc = Math.max(solCost(I, init), 1e-9) / (n + Math.max(1, K0));
+    let totDem = 0; for (let c = 0; c < n; c++) totDem += I.dem[c];
+    const penQ0 = arc / Math.max(totDem / n, 1e-9); let penQ = penQ0, penD = 1; ls.setSoft(penQ, penD);
+    // granular neighbour lists for a sparsification factor
+    const gran = new Array(n), revGran = new Array(n), dirty = new Uint8Array(n);
+    const buildGran = beta => {
+      const theta = beta * arc; for (let u = 0; u < n; u++) revGran[u] = []; dirty.fill(1);
+      for (let u = 0; u < n; u++) {
+        const g = [];
+        for (const c of ctx.adj[u]) { if (g.length >= kMax || (g.length >= kMin && D[u * N + c] > theta)) break; g.push(c); revGran[c].push(u); }
+        gran[u] = g;
+      }
+    };
+    buildGran(P.beta0);
+    // arc-based tabu memory (undirected arcs; depots are nodes n .. n+t-1)
+    const dense = N * N <= 3e7, tabuD = dense ? new Int32Array(N * N) : null, tabuM = dense ? null : new Map();
+    const key = (a, b) => (a < b ? a * N + b : b * N + a);
+    const tabuUntil = k => (dense ? tabuD[k] : tabuM.get(k) || 0);
+    const setTabu = (k, until) => { if (dense) tabuD[k] = until; else tabuM.set(k, until); };
+    const adjacent = (a, b) => {                                   // is the arc {a, b} part of the current solution?
+      if (a >= n && b >= n) return true;
+      if (a >= n) { const x = a; a = b; b = x; }
+      const ri = ls.where[a], R = ls.R[ri];
+      if (b >= n) return n + R.d === b && (ls.pos[a] === 0 || ls.pos[a] === R.nodes.length - 1);
+      return ls.where[b] === ri && Math.abs(ls.pos[a] - ls.pos[b]) === 1;
+    };
+    let it = 0, curObj = solCost(I, init), nonImp = 0, divLeft = 0, infQ = 0, infD = 0, feasNow = true;
+    const st = { anyNew: false, anyTabu: false };
+    const look = (a, b) => { if (adjacent(a, b)) return; st.anyNew = true; if (tabuUntil(key(a, b)) > it) st.anyTabu = true; };
+    const scanArcs = (dn, nodes) => { let prev = dn; for (const c of nodes) { look(prev, c); prev = c; } if (prev !== dn) look(prev, dn); };
+    ls.admissible = m => {
+      st.anyNew = false; st.anyTabu = false;
+      scanArcs(n + ls.R[m.ra].d, m.na);
+      if (m.kind === 'new') scanArcs(n + m.d, m.nb); else if (m.rb !== null && m.rb !== m.ra) scanArcs(n + ls.R[m.rb].d, m.nb);
+      if (!st.anyNew) return false;                                // the move would leave the solution unchanged
+      return !st.anyTabu || curObj + m.delta < env.bestO - EPS;    // aspiration
+    };
+    const arcsOf = (R, add) => { if (!R.nodes.length) return; const dn = n + R.d; let a = dn; for (const c of R.nodes) { add(key(a, c)); a = c; } add(key(a, dn)); };
+    const cache = new Array(n).fill(null);
+    return {
+      one() {
+        it++;
+        let bu = -1;
+        for (let u = 0; u < n; u++) {
+          if (dirty[u]) { dirty[u] = 0; cache[u] = ls.bestMove(u, gran[u], ops); }
+          if (cache[u] && (bu < 0 || cache[u].delta < cache[bu].delta)) bu = u;
+        }
+        if (bu >= 0) {
+          const mv = cache[bu], before = [], after = new Set();
+          arcsOf(ls.R[mv.ra], k => before.push(k)); if (mv.rb !== null && mv.rb !== mv.ra) arcsOf(ls.R[mv.rb], k => before.push(k));
+          const touched = ls.apply(mv); let fleetChanged = mv.kind === 'new';
+          ls.stats[mv.name] = (ls.stats[mv.name] || 0) + 1;
+          for (const ri of touched) {
+            const R = ls.R[ri]; if (!R.nodes.length) { fleetChanged = true; continue; }
+            arcsOf(R, k => after.add(k));
+            for (const c of R.nodes) { dirty[c] = 1; for (const w of revGran[c]) dirty[w] = 1; }
+          }
+          if (fleetChanged) dirty.fill(1);                         // fleet limits of the new-route moves changed
+          for (const k of before) if (!after.has(k)) setTabu(k, it + tMin + rint(rand, tSpan + 1));
+        }
+        const exQ = ls.excessLoad(), exD = ls.excessDuration(), feasObj = ls.totalCost(), okQ = exQ < 1e-9, okD = exD < 1e-9;
+        feasNow = okQ && okD;
+        if (feasNow && feasObj < env.bestO - EPS) { env.offer(ls.solution()); nonImp = 0; } else nonImp++;
+        infQ += !okQ; infD += !okD;
+        if (it % h === 0) {                                        // self-adjusting penalties, periodic refresh of the cached moves
+          if (infQ === h) penQ = Math.min(penQ * 2, penQ0 * 1e4); else if (infQ === 0) penQ = Math.max(penQ / 2, penQ0 * 1e-3);
+          if (infD === h) penD = Math.min(penD * 2, 1e4); else if (infD === 0) penD = Math.max(penD / 2, 1e-3);
+          infQ = infD = 0; ls.setSoft(penQ, penD); dirty.fill(1);
+        }
+        curObj = feasObj + penQ * exQ + penD * exD;
+        if (divLeft > 0) { if (--divLeft === 0) buildGran(P.beta0); }
+        else if (nonImp >= divAfter) { buildGran(P.betadiv); divLeft = divLen; nonImp = 0; }
+        if (!dense && tabuM.size > 200000) for (const [k, e] of tabuM) if (e <= it) tabuM.delete(k);
+      },
+      get current() { return feasNow ? ls.solution() : env.bestSol; },
+    };
+  };
+
+  /* ga-f: hybrid genetic search with adaptive diversity control (Vidal, Crainic, Gendreau, Lahrichi & Rei 2012; Vidal 2022) on the giant tour + depot
+   * genes of the compact GA: feasible and infeasible sub-populations; education by local search with penalised excess load and duration, an infeasible
+   * offspring repaired with probability `repair` (ten times the penalties); penalties adapted every 100 offspring towards the share `target` of
+   * feasible ones (x 1.2 / x 0.85); biased fitness = cost rank + (1 - nelite / size) x diversity rank (mean broken-pairs distance to the nclose
+   * closest); binary tournament; survivor selection at mu + lambda (clones first, then the worst biased fitness); after divafter iterations without a
+   * new best the best mu/3 of each sub-population are kept and 4 mu new individuals generated.  One iteration = one educated individual. */
+  E['ga-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), n = I.n, ops = new Set(M.opsFor(I, env.cfg).concat(['swap2']));   // + segment exchange of 1-2 customers (swap length 2 of the C++ education)
+    const P = Object.assign({ mu: 25, lambda: 40, nelite: 4, nclose: 5, target: 0.2, repair: 0.5, divafter: 4000 }, env.params);
+    const mu = Math.max(4, Math.round(P.mu)), lambda = Math.max(1, Math.round(P.lambda)), nElite = Math.round(P.nelite), nClose = Math.max(1, Math.round(P.nclose));
+    const divAfter = Math.round(P.divafter), window = 100;
+    const K0 = init.routes.filter(r => r.nodes.length).length, arc = Math.max(solCost(I, init), 1e-9) / (n + Math.max(1, K0));
+    let totDem = 0; for (let c = 0; c < n; c++) totDem += I.dem[c];
+    const penQ0 = arc / Math.max(totDem / n, 1e-9), penQlo = penQ0 * 1e-2, penQhi = penQ0 * 1e4; let penQ = penQ0, penD = 1;
+    const feasible = x => x.exQ < 1e-9 && x.exD < 1e-9;
+    const dist = (a, b) => { let d = brokenPairs(a.tour, b.tour); for (let c = 0; c < n; c++) d += a.dep[c] !== b.dep[c]; return d; };
+    const mkPop = () => ({ v: [], D: [], stale: true });
+    const add = (pp, x) => { const row = pp.v.map(y => dist(x, y)); pp.D.forEach((r, i) => r.push(row[i])); row.push(0); pp.D.push(row); pp.v.push(x); pp.stale = true; };
+    const removeAt = (pp, i) => { pp.v.splice(i, 1); pp.D.splice(i, 1); for (const r of pp.D) r.splice(i, 1); pp.stale = true; };
+    const closeness = (pp, i) => { const d = []; for (let j = 0; j < pp.v.length; j++) if (j !== i) d.push(pp.D[i][j]); if (!d.length) return 0; d.sort((a, b) => a - b); const k = Math.min(nClose, d.length); let s = 0; for (let j = 0; j < k; j++) s += d[j]; return s / k; };
+    const rank = pp => {
+      if (!pp.stale) return; pp.stale = false; const Pn = pp.v.length; if (!Pn) return; if (Pn === 1) { pp.v[0].bf = 0; return; }
+      const idx = pp.v.map((x, i) => i), cl = idx.map(i => closeness(pp, i));
+      const byCost = idx.slice().sort((a, b) => pp.v[a].pc - pp.v[b].pc), byDiv = idx.slice().sort((a, b) => cl[b] - cl[a]);
+      const wDiv = Pn > nElite ? 1 - nElite / Pn : 0;
+      for (let r = 0; r < Pn; r++) pp.v[byCost[r]].bf = r / (Pn - 1);
+      for (let r = 0; r < Pn; r++) pp.v[byDiv[r]].bf += wDiv * r / (Pn - 1);
+    };
+    const survivors = pp => {
+      while (pp.v.length > mu) {
+        rank(pp); let worst = -1, worstClone = false;
+        for (let i = 0; i < pp.v.length; i++) {
+          let clone = false; for (let j = 0; j < pp.v.length && !clone; j++) clone = j !== i && pp.D[i][j] === 0;
+          if (worst < 0 || (clone && !worstClone) || (clone === worstClone && pp.v[i].bf > pp.v[worst].bf)) { worst = i; worstClone = clone; }
+        }
+        removeAt(pp, worst);
+      }
+    };
+    const keepBest = (pp, k) => { while (pp.v.length > k) { let w = 0; for (let i = 1; i < pp.v.length; i++) if (pp.v[i].pc > pp.v[w].pc) w = i; removeAt(pp, w); } };
+    const F = mkPop(), X = mkPop();
+    let nonImp = 0, okQ = 0, okD = 0, seen = 0, initLeft = 4 * mu, it = 0, last = null;
+    const pcOf = x => x.dist + penQ * x.exQ + penD * x.exD;
+    const educate = (s, mult) => {
+      const ls = new LS(I, s, ctx.nb); ls.setSoft(penQ * mult, penD * mult); if (ops.size) ls.run(ops, rand);
+      const sol = ls.solution();
+      return { sol, dist: solCost(I, sol), exQ: ls.excessLoad(), exD: ls.excessDuration(), tour: M.giantTour(I, sol), dep: depGenes(I, ctx, sol), pc: 0, bf: 0 };
+    };
+    const insert = x => {
+      x.pc = pcOf(x); const feas = feasible(x), pp = feas ? F : X;
+      if (feas) { last = x.sol; if (env.offer(x.sol)) nonImp = 0; }
+      add(pp, x); if (pp.v.length >= mu + lambda) survivors(pp);
+    };
+    const processSol = raw => {
+      const x = educate(raw, 1); okQ += x.exQ < 1e-9; okD += x.exD < 1e-9; seen++;
+      const feas = feasible(x), keep = x.sol; insert(x);
+      if (!feas && rand() < P.repair) { const y = educate(keep, 10); if (feasible(y)) insert(y); }
+    };
+    const randomIndividual = () => {
+      const tour = shuffle(Array.from({ length: n }, (_, i) => i), rand), dep = new Uint8Array(n);
+      if (I.t > 1) for (let c = 0; c < n; c++) dep[c] = rand() >= 0.75 ? 1 : 0;
+      return decodeChrom(I, ctx, tour, dep);
+    };
+    const pick = () => { const tot = F.v.length + X.v.length, at = k => (k < F.v.length ? F.v[k] : X.v[k - F.v.length]); const a = at(rint(rand, tot)), b = at(rint(rand, tot)); return a.bf <= b.bf ? a : b; };
+    return {
+      one() {
+        it++; nonImp++;
+        if (it === 1) processSol(copySol(init));
+        else if (initLeft > 0 || F.v.length + X.v.length < 2) { processSol(randomIndividual()); if (initLeft > 0) initLeft--; }
+        else {
+          rank(F); rank(X);
+          const p1 = pick(); let p2 = pick(); for (let t = 0; t < 5 && p2 === p1; t++) p2 = pick();
+          const tour = M.orderCrossover(p1.tour, p2.tour, rand), dep = new Uint8Array(n);
+          for (let c = 0; c < n; c++) dep[c] = rand() < 0.5 ? p1.dep[c] : p2.dep[c];
+          processSol(decodeChrom(I, ctx, tour, dep));
+        }
+        if (seen >= window) {                                      // penalty adaptation towards the target share of feasible offspring
+          const fq = okQ / seen, fd = okD / seen;
+          if (fq < P.target - 0.05) penQ = Math.min(penQ * 1.2, penQhi); else if (fq > P.target + 0.05) penQ = Math.max(penQ * 0.85, penQlo);
+          if (fd < P.target - 0.05) penD = Math.min(penD * 1.2, 1e4); else if (fd > P.target + 0.05) penD = Math.max(penD * 0.85, 1e-2);
+          okQ = okD = seen = 0; for (const x of X.v) x.pc = pcOf(x); X.stale = true;
+        }
+        if (nonImp >= divAfter) { keepBest(F, Math.floor(mu / 3)); keepBest(X, Math.floor(mu / 3)); initLeft = 4 * mu; nonImp = 0; }
+      },
+      get current() { return last || env.bestSol; },
+    };
+  };
+
   /* ================================================================== catalogue (used by the Solver and checked by the tests) */
   const G = { A: 'Trajectory methods', B: 'Multi-start', C: 'Destroy & repair', D: 'Population & elite pool', E: 'Random-key search' };
   const META = [
@@ -1147,6 +1326,7 @@
     ['ta', 'A', 'Threshold accepting', 'one random move', 'Accepts every random move whose cost increase stays below a threshold that shrinks linearly to zero: deterministic, no random acceptance draw.', 'initial threshold 0.589 x mean edge (tuned with irace)', ['dueck1990', 'tarantilis2002']],
     ['rtr', 'A', 'Record-to-record travel', 'one random move', 'Accepts a move if the new cost stays within a band of the best cost found so far (the record); the band shrinks linearly from 2 % to 0.', 'initial deviation 1.06 % (tuned with irace)', ['dueck1993', 'li2005']],
     ['tabu', 'A', 'Tabu search', 'one best-of-30 random move', 'Samples 30 random moves, applies the best one that is not tabu (or that beats the best solution); a customer that left a route may not return to it for 8-16 iterations.', 'candidates 30, tenure 8 + U(0..8)', ['glover1989', 'gendreau1994']],
+    ['tabu-f', 'A', 'Granular tabu search (upgraded)', 'one executed move', 'Upgraded variant of the study: granular neighbourhood (short arcs only), best admissible move executed even if worse, arc-based tabu list with aspiration, penalised excess load and duration with self-adjusting penalties, diversification by a wider neighbourhood.', 'beta 0.60 (7.06 while diversifying), tenure 12 + U(0..40), penalties updated every 12 moves, 3-21 neighbours (tuned with irace)', ['toth2003', 'gendreau1994']],
     ['vns', 'A', 'Variable neighbourhood search', 'one shake + local search', 'Shakes the incumbent with 2k random moves (k = 1..5), repairs it with the local search, moves if better and otherwise increases k.', 'kmax = 5', ['mladenovic1997', 'kytojoki2007']],
     ['vns-f', 'A', 'Variable neighbourhood search, CROSS shaking (upgraded)', 'one shake + local search', 'Upgraded variant of the study: shakes by a CROSS exchange of segments of up to k customers between two nearby routes, repairs the two routes by local search and accepts a worse result with a probability that falls to zero over the run.', 'kmax = 6, start temperature 0.5 x mean edge', ['hemmelmayr2009']],
     ['grasp', 'B', 'GRASP', 'one construction + local search', 'Randomised nearest-neighbour construction (restricted candidate list of the best 20 %) followed by the local search, repeated.', 'alpha = 0.056 (tuned with irace)', ['feo1995', 'prins2006']],
@@ -1157,6 +1337,7 @@
     ['ig', 'C', 'Iterated greedy (LNS variant)', 'one destroy + repair', 'A fixed large-neighbourhood search in the iterated-greedy style: removes 10 % random customers, reinserts them greedily (cheapest feasible insertion) and accepts within a small acceptance band.', 'removal 10 %, band 0.2 %', ['shaw1998', 'ruiz2007']],
     ['ig-f', 'C', 'Iterated greedy with local search (upgraded)', 'one destroy + repair + local search', 'Upgraded variant of the study: removes a fraction of random customers, reinserts them by cheapest insertion in random order, improves the result by local search and accepts a worse solution with a constant-temperature rule.', 'removal 11.1 % of n, temperature 0.214 x mean edge (tuned with irace)', ['ruiz2007']],
     ['ga', 'D', 'Memetic genetic algorithm', 'one child', 'Giant-tour chromosomes (+ depot genes), binary tournament, order crossover, optimal split decoding, local search on every child; steady-state replacement of the worst.', 'population 20, mutation 10 %', ['prins2004', 'vidal2012']],
+    ['ga-f', 'D', 'Hybrid genetic search (upgraded)', 'one educated individual', 'Upgraded variant of the study: feasible and infeasible sub-populations, education by penalised local search with repair, adaptive penalties, biased fitness from cost and diversity contribution, survivor selection and diversification restarts.', 'mu 25, lambda 40, 4 elite, 5 closest, 20 % feasible target, repair 0.5, restart after 4000', ['vidal2012', 'vidal2022']],
     ['aco', 'D', 'Ant colony (MAX-MIN)', 'one ant + local search', 'Ants build routes by probabilistic nearest-neighbour steps weighted by pheromone and 1/distance, then the local search; the colony best (every 5th cycle the global best) reinforces its arcs.', '11 ants, alpha 3.55, beta 6.08, rho 0.268 (tuned with irace)', ['bullnheimer1999', 'stutzle2000']],
     ['grasppr', 'D', 'GRASP + path relinking', 'one GRASP + one relinking', 'Each GRASP local optimum is relinked towards a random elite solution on giant tours; the best intermediate tour is improved and offered to the elite pool.', 'elite 8, relink at 25/50/75 %', ['resende2005', 'prins2006', 'sorensen2013']],
     ['grasppr-f', 'D', 'GRASP + evolutionary path relinking (upgraded)', 'one construction + relinking, or one elite pair', 'Upgraded variant of the study: randomised Clarke-Wright savings + local search; the local optimum is relinked in both directions with an elite solution chosen by distance, the best intermediate tour is improved; a distance-based elite pool; some iterations relink two elite solutions (evolutionary path relinking).', 'savings skip probability 0.240, elite 64, elite-elite relinking 0.487 (tuned with irace)', ['resende2005', 'resende2004']],
@@ -1174,7 +1355,7 @@
 
   /* short citation labels; the full entries (checked against Crossref / the publishers) are in the reference list of learn.html (ids ref-<key>) */
   V.REF_SHORT = {
-    christiaens2020: 'Christiaens & Vanden Berghe (2020)', subramanian2010: 'Subramanian et al. (2010)', penna2013: 'Penna, Subramanian & Ochi (2013)', hemmelmayr2009: 'Hemmelmayr, Doerner & Hartl (2009)', resende2004: 'Resende & Werneck (2004)', andrade2021: 'Andrade et al. (2021)', lourenco2003: 'Lourenço, Martin & Stützle (2003)', kirkpatrick1983: 'Kirkpatrick et al. (1983)', osman1993: 'Osman (1993)',
+    christiaens2020: 'Christiaens & Vanden Berghe (2020)', subramanian2010: 'Subramanian et al. (2010)', toth2003: 'Toth & Vigo (2003)', vidal2022: 'Vidal (2022)', penna2013: 'Penna, Subramanian & Ochi (2013)', hemmelmayr2009: 'Hemmelmayr, Doerner & Hartl (2009)', resende2004: 'Resende & Werneck (2004)', andrade2021: 'Andrade et al. (2021)', lourenco2003: 'Lourenço, Martin & Stützle (2003)', kirkpatrick1983: 'Kirkpatrick et al. (1983)', osman1993: 'Osman (1993)',
     dueck1990: 'Dueck & Scheuer (1990)', dueck1993: 'Dueck (1993)', glover1989: 'Glover (1989)', gendreau1994: 'Gendreau, Hertz & Laporte (1994)', mladenovic1997: 'Mladenović & Hansen (1997)',
     kytojoki2007: 'Kytöjoki et al. (2007)', feo1995: 'Feo & Resende (1995)', prins2006: 'Prins, Prodhon & Wolfler Calvo (2006)', marti2013: 'Martí, Resende & Ribeiro (2013)',
     prins2004: 'Prins (2004)', ropke2006: 'Ropke & Pisinger (2006)', pisinger2007: 'Pisinger & Ropke (2007)', shaw1998: 'Shaw (1998)', ruiz2007: 'Ruiz & Stützle (2007)',

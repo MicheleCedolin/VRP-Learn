@@ -86,6 +86,24 @@
    "s2": 38.4836,
    "s3": 35.1109,
    "seg": 130
+  },
+  "tabu-f": {
+   "beta0": 0.596,
+   "betadiv": 7.0622,
+   "tmin": 12,
+   "tspan": 40,
+   "h": 12,
+   "kmax": 21,
+   "divfactor": 3.148
+  },
+  "ga-f": {
+   "mu": 7,
+   "lambda": 19,
+   "nelite": 3,
+   "nclose": 14,
+   "target": 0.2204,
+   "repair": 0.438,
+   "divafter": 1900
   }
  },
  "literatureResults": {
