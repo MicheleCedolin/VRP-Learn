@@ -267,7 +267,7 @@
   }
   const qRange = (I, lo, hi) => [Math.max(2, Math.ceil(lo * I.n)), Math.max(3, Math.min(60, Math.ceil(hi * I.n)))];
 
-  V.methodsInternals = { ctxOf, decodeKeys, decodeTour, giantTour, splitTour, graspConstruct, destroyRepair, DESTROY, REPAIR, shake, randomKeys, keyLen, orderCrossover, descend, opsFor, KINDS, KINDS_NEW, mkPart, compact, partSol, rint, shuffle, qRange };
+  V.methodsInternals = { ctxOf, decodeKeys, decodeTour, giantTour, splitTour, graspConstruct, destroyRepair, DESTROY, REPAIR, shake, randomKeys, keyLen, orderCrossover, descend, opsFor, KINDS, KINDS_NEW, mkPart, compact, partSol, removeCust, removalGain, bestPos, openRoute, insertAt, rint, shuffle, qRange };
     const M = V.methodsInternals;
 
   /* ================================================================== trajectory methods */
@@ -818,6 +818,324 @@
   };
 
   
+  /* ================================================================== upgraded variants (suffix -f), phase 2: population and random-key methods */
+  /* savings pairs over the granular neighbourhood (25 nearest customers, same nearest depot) and biased-randomised Clarke-Wright
+   * (Juan et al. 2010 in spirit): the list is scanned by decreasing saving, a feasible merge is skipped with probability alpha, further passes complete it */
+  const savCache = new WeakMap();
+  function savingsData(I, ctx) {
+    let S = savCache.get(I); if (S) return S;
+    const N = I.N, D = I.D, grp = new Int32Array(I.n), seen = new Set(), pairs = [];
+    for (let c = 0; c < I.n; c++) grp[c] = ctx.depotOrder[c][0];
+    for (let i = 0; i < I.n; i++) {
+      const dn = I.n + grp[i]; let taken = 0;
+      for (const j of ctx.adj[i]) {
+        if (taken++ >= 25) break;
+        const key = i < j ? i * I.n + j : j * I.n + i;
+        if (grp[j] !== grp[i] || seen.has(key)) continue;
+        seen.add(key); pairs.push({ i, j, s: D[dn * N + i] + D[dn * N + j] - D[i * N + j] });
+      }
+    }
+    pairs.sort((a, b) => b.s - a.s);                               // stable in V8
+    S = { grp, pairs }; savCache.set(I, S); return S;
+  }
+  function savingsRandomised(I, S, alpha, rand) {
+    const N = I.N, D = I.D, rid = new Int32Array(I.n), routes = [], load = new Float64Array(I.n), dur = new Float64Array(I.n), dead = new Uint8Array(S.pairs.length);
+    for (let c = 0; c < I.n; c++) { rid[c] = c; routes.push([c]); load[c] = I.dem[c]; dur[c] = 2 * D[(I.n + S.grp[c]) * N + c] + I.srv[c]; }
+    const valid = p => {
+      const ri = rid[p.i], rj = rid[p.j], d = S.grp[p.i], a = routes[ri], b = routes[rj];
+      if (ri === rj) return false;
+      if ((a[0] !== p.i && a[a.length - 1] !== p.i) || (b[0] !== p.j && b[b.length - 1] !== p.j)) return false;
+      if (load[ri] + load[rj] > I.Q[d] + EPS) return false;
+      return dur[ri] + dur[rj] - p.s <= I.Dmax[d] + EPS;
+    };
+    for (let pass = 0; ; pass++) {
+      let merged = false;
+      for (let k = 0; k < S.pairs.length; k++) {
+        if (dead[k]) continue; const p = S.pairs[k];
+        if (!valid(p)) { dead[k] = 1; continue; }
+        if (pass === 0 && rand() < alpha) continue;
+        const ri = rid[p.i], rj = rid[p.j]; let a = routes[ri], b = routes[rj];
+        if (a[a.length - 1] !== p.i) a.reverse();
+        if (b[0] !== p.j) b.reverse();
+        for (const c of b) rid[c] = ri;
+        routes[ri] = a.concat(b); routes[rj] = []; load[ri] += load[rj]; dur[ri] += dur[rj] - p.s;
+        dead[k] = 1; merged = true;
+      }
+      if (pass > 0 && !merged) break;
+    }
+    return repairFleet(I, { routes: routes.filter(r => r.length).map(r => ({ d: S.grp[r[0]], nodes: r })) });
+  }
+  /* grasppr-f: GRASP with evolutionary path relinking (Resende & Ribeiro 2005; Resende & Werneck 2004): randomised Clarke-Wright + local search,
+   * relinking with an elite solution drawn with probability proportional to its distance, in both directions, at 20/40/60/80 % of the path; the best
+   * intermediate solution is improved; elite pool with a distance-based replacement; with probability pevo two elite solutions are relinked instead. */
+  E['grasppr-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ alpha: 0.2, elite: 10, pevo: 0.1 }, env.params);
+    const S = savingsData(I, ctx), size = Math.max(2, Math.round(P.elite)), fracs = [0.2, 0.4, 0.6, 0.8];
+    const elite = [mkInd(I, ctx, env, copySol(init))]; let last = null;
+    const add = x => {
+      let nearest = -1, nd = INF, worst = 0;
+      for (let i = 0; i < elite.length; i++) {
+        const d = brokenPairs(x.tour, elite[i].tour);
+        if (d === 0 || Math.abs(elite[i].o - x.o) < 1e-7) return;
+        if (elite[i].o >= x.o && d < nd) { nd = d; nearest = i; }
+        if (elite[i].o > elite[worst].o) worst = i;
+      }
+      if (elite.length < size) { elite.push(x); return; }
+      if (x.o < elite[worst].o - EPS) elite[nearest >= 0 ? nearest : worst] = x;
+    };
+    const relinkBoth = (a, b) => {
+      let bs = null, bo = INF;
+      for (let dir = 0; dir < 2; dir++) for (const t of relink(dir ? b : a, dir ? a : b, fracs)) { const s = M.decodeTour(I, ctx, t), o = env.obj(s); if (o < bo) { bo = o; bs = s; } }
+      if (bs) { const s = M.descend(I, ctx, env, bs); env.offer(s); last = s; add(mkInd(I, ctx, env, s)); }
+    };
+    return {
+      one() {
+        if (elite.length >= 3 && rand() < P.pevo) {
+          const a = rint(rand, elite.length); let b = rint(rand, elite.length - 1); if (b >= a) b++;
+          relinkBoth(elite[a].tour, elite[b].tour);
+        } else {
+          const x = M.descend(I, ctx, env, savingsRandomised(I, S, P.alpha, rand)); env.offer(x); last = x;
+          const X = mkInd(I, ctx, env, x), wgt = elite.map(e => 1 + brokenPairs(X.tour, e.tour)); let r = rand() * wgt.reduce((u, w) => u + w, 0), y = elite.length - 1;
+          for (let i = 0; i < elite.length; i++) { r -= wgt[i]; if (r <= 0) { y = i; break; } }
+          const ty = elite[y].tour; add(X); relinkBoth(X.tour, ty);
+        }
+      },
+      get current() { return last || env.bestSol; },
+    };
+  };
+  /* scatter-f: scatter search with a common-arc combination and dynamic reference-set update (Russell & Chiang 2006; Marti, Laguna & Glover 2006):
+   * customers of A without an arc in common with B are removed and reinserted by regret-2, then local search; a child better than the worst member enters
+   * the reference set (b solutions) at once and is combined with every member; when no pair is left the bdiv worst members are replaced by the most
+   * distant of 2 bdiv new random-start local optima. */
+  E['scatter-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ b: 10, bdiv: 4 }, env.params), N = I.n + I.t;
+    const b = Math.max(3, Math.round(P.b)), bDiv = Math.max(1, Math.min(b - 2, Math.round(P.bdiv)));
+    let nextId = 0, ref = [], fresh = [], queue = [], toStart = b - 1, last = null;
+    const member = s => ({ ind: mkInd(I, ctx, env, s), id: nextId++ });
+    const pairsWith = id => { for (const m of ref) if (m.id !== id) queue.push([id, m.id]); };
+    const find = id => ref.find(m => m.id === id) || null;
+    const combine = (A, B) => {
+      const arcs = new Set(), key = (x, y) => (x < y ? x * N + y : y * N + x);
+      for (const r of B.routes) { let a = I.n + r.d; for (const c of r.nodes) { arcs.add(key(a, c)); a = c; } arcs.add(key(a, I.n + r.d)); }
+      const Pt = M.mkPart(I, A); let rm = [];
+      for (const R of Pt.routes) { const dn = I.n + R.d, L = R.nodes.length; for (let i = 0; i < L; i++) { const c = R.nodes[i], pv = i ? R.nodes[i - 1] : dn, nx = i + 1 < L ? R.nodes[i + 1] : dn; if (!arcs.has(key(pv, c)) && !arcs.has(key(c, nx))) rm.push(c); } }
+      if (!rm.length) { const all = []; for (let c = 0; c < I.n; c++) all.push(c); M.shuffle(all, rand); rm = all.slice(0, Math.max(1, Math.floor(I.n / 10))); }
+      for (const c of rm) M.removeCust(Pt, c); M.compact(Pt);
+      M.REPAIR.regret2(Pt, rm.slice(), rand); M.compact(Pt);
+      return M.descend(I, ctx, env, M.partSol(Pt), rm);
+    };
+    ref.push(member(copySol(init)));
+    return {
+      one() {
+        for (;;) {
+          if (toStart > 0) {
+            const s = randomStart(I, ctx, env); env.offer(s); last = s; fresh.push(member(s));
+            if (--toStart === 0) {
+              const want = Math.min(b - ref.length, fresh.length);
+              for (let k = 0; k < want; k++) {
+                let bi = 0, bd = -1;
+                for (let i = 0; i < fresh.length; i++) { let md = INF; for (const m of ref) md = Math.min(md, brokenPairs(fresh[i].ind.tour, m.ind.tour)); if (md > bd) { bd = md; bi = i; } }
+                ref.push(fresh[bi]); fresh.splice(bi, 1); pairsWith(ref[ref.length - 1].id);
+              }
+              fresh = []; M.shuffle(queue, rand);
+            }
+            return;
+          }
+          if (!queue.length) { ref.sort((x, y) => x.ind.o - y.ind.o); if (ref.length > b - bDiv) ref.length = b - bDiv; toStart = 2 * bDiv; continue; }
+          const pr = queue.pop(); let A = find(pr[0]), B = find(pr[1]);
+          if (!A || !B) continue;                                  // a member of the pair has left the set: not an iteration
+          if (rand() < 0.5) { const t = A; A = B; B = t; }
+          const s = combine(A.ind.sol, B.ind.sol); env.offer(s); last = s;
+          const child = member(s); let worst = 0, dup = false;
+          for (let i = 0; i < ref.length; i++) { if (Math.abs(ref[i].ind.o - child.ind.o) < 1e-7) dup = true; if (ref[i].ind.o > ref[worst].ind.o) worst = i; }
+          if (!dup && child.ind.o < ref[worst].ind.o - EPS) { ref[worst] = child; pairsWith(child.id); }
+          return;
+        }
+      },
+      get current() { return last || env.bestSol; },
+    };
+  };
+  /* random-key methods with a local-search decoder: every decoded key vector is improved by local search, the fitness is the cost after it and the
+   * improved solution is written back to the keys (chromosome adjustment).
+   * brkga-f: multi-parent BRKGA (Andrade et al. 2021): 3 parents (2 elite, 1 non-elite), a gene comes from the parent of rank r with probability
+   * proportional to 1 / r; restart (best kept) after `restart` generations without improvement.
+   * de-f: DE/rand/1/bin with local search (Teoh, Ponnambalam & Kanagaraj 2015 in spirit), F drawn from [fmin, fmin + fspan] for every trial vector. */
+  const keyEvalLS = (env, ctx) => keys => {
+    const I = env.I, s = M.descend(I, ctx, env, M.decodeKeys(I, ctx, keys)), o = env.obj(s); env.offer(s, o);
+    return { o, keys: seedKeys(I, ctx, s), sol: s };
+  };
+  E['brkga-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ pop: 30, pe: 0.2, pm: 0.15, restart: 30 }, env.params), dim = M.keyLen(I), ev = keyEvalLS(env, ctx);
+    const pop = Math.max(6, Math.round(P.pop)), ne = Math.max(2, Math.min(pop - 2, Math.floor(P.pe * pop + 0.5))), nm = Math.max(0, Math.min(pop - ne - 1, Math.floor(P.pm * pop + 0.5))), restartAfter = Math.max(1, Math.round(P.restart));
+    let cur = [], nxt = [], evolving = false, genBest = INF, stale = 0, last = null;
+    const individual = k => { const r = ev(k); last = r.sol; return { keys: r.keys, o: r.o }; };
+    const byO = (a, b) => a.o - b.o;
+    return {
+      one() {
+        if (!evolving) {
+          cur.push(individual(cur.length ? M.randomKeys(I, rand) : seedKeys(I, ctx, init)));
+          if (cur.length >= pop) { cur.sort(byO); nxt = cur.slice(0, ne); evolving = true; genBest = cur[0].o; }
+          return;
+        }
+        const idx = nxt.length - ne, nOff = pop - ne; let k;
+        if (idx >= nOff - nm) k = M.randomKeys(I, rand);
+        else {
+          const e1 = rint(rand, ne); let e2 = rint(rand, ne - 1); if (e2 >= e1) e2++;
+          const par = [e1, e2, ne + rint(rand, pop - ne)].sort((x, y) => x - y);
+          k = new Float64Array(dim);
+          for (let i = 0; i < dim; i++) { const u = rand() * (11 / 6); k[i] = cur[par[u < 1 ? 0 : u < 1.5 ? 1 : 2]].keys[i]; }
+        }
+        nxt.push(individual(k));
+        if (nxt.length >= pop) {
+          cur = nxt; cur.sort(byO);
+          if (cur[0].o < genBest - EPS) { genBest = cur[0].o; stale = 0; } else stale++;
+          if (stale >= restartAfter) { cur = cur.slice(0, 1); evolving = false; stale = 0; nxt = []; } else nxt = cur.slice(0, ne);
+        }
+      },
+      get current() { return last || env.bestSol; },
+    };
+  };
+  E['de-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), P = Object.assign({ np: 20, cr: 0.9, fmin: 0.4, fspan: 0.5 }, env.params), dim = M.keyLen(I), ev = keyEvalLS(env, ctx);
+    const np = Math.max(4, Math.round(P.np)), pop = []; let tgt = 0, last = null;
+    return {
+      one() {
+        if (pop.length < np) { const r = ev(pop.length ? M.randomKeys(I, rand) : seedKeys(I, ctx, init)); last = r.sol; pop.push({ keys: r.keys, o: r.o }); return; }
+        const i = tgt; tgt = (tgt + 1) % np; let a, b, c;
+        do { a = rint(rand, np); } while (a === i);
+        do { b = rint(rand, np); } while (b === i || b === a);
+        do { c = rint(rand, np); } while (c === i || c === a || c === b);
+        const jr = rint(rand, dim), F = P.fmin + P.fspan * rand(), t = new Float64Array(dim);
+        for (let j = 0; j < dim; j++) {
+          if (rand() < P.cr || j === jr) { const v = pop[a].keys[j] + F * (pop[b].keys[j] - pop[c].keys[j]); t[j] = v - Math.floor(v); } else t[j] = pop[i].keys[j];
+        }
+        const r = ev(t); last = r.sol;
+        if (r.o <= pop[i].o) pop[i] = { keys: r.keys, o: r.o };
+      },
+      get current() { return last || env.bestSol; },
+    };
+  };
+
+  /* ================================================================== upgraded variants (suffix -f), phase 3: alns-f */
+  /* alns-f: adaptive large neighbourhood search with the operator set of Ropke & Pisinger (2006) / Pisinger & Ropke (2007).
+   * Removal: random, worst (p = 3), Shaw (relatedness 9 x distance + 2 x demand difference, normalised, + 3 on different routes; p = 6), cluster
+   * (a route split in two by Kruskal's algorithm, one part removed, then a nearby route) and historical node-pair (p = 3).
+   * Insertion: greedy, regret-2, regret-3, regret-m, each with or without noise on the insertion cost (eta x largest distance), chosen adaptively.
+   * Removed customers uniform in [4, min(qmax, xi n)]; simulated-annealing acceptance (start: w worse accepted with probability 0.5, falls to cool times
+   * that); roulette weights updated every seg iterations with reaction react from the scores s1 (new best), s2 (better), s3 (accepted, worse); only
+   * solutions not accepted before score. */
+  function repairRegretK(P, left, K, noise, rand) {
+    const q = left.length; K = Math.max(1, Math.min(K, P.routes.length));
+    const calc = (c, R) => { const x = M.bestPos(P, R, c); if (!x) return [INF, -1]; let dl = x.delta; if (noise > 0) dl = Math.max(0, dl + noise * (2 * rand() - 1)); return [dl, x.p]; };
+    const ins = left.map(c => P.routes.map(R => calc(c, R))), done = new Uint8Array(q), b = new Float64Array(K);
+    for (let remaining = q; remaining > 0; remaining--) {
+      let pk = -1, pr = -1, stuck = -1, pv = -INF;
+      for (let k = 0; k < q; k++) {
+        if (done[k]) continue;
+        b.fill(INF); let r1 = -1;
+        for (let r = 0; r < ins[k].length; r++) {
+          const d = ins[k][r][0]; if (d >= b[K - 1]) continue;
+          let j = K - 1; while (j > 0 && b[j - 1] > d) { b[j] = b[j - 1]; j--; }
+          b[j] = d; if (j === 0) r1 = r;
+        }
+        if (r1 < 0) { if (stuck < 0) stuck = k; continue; }
+        let val = K === 1 ? -b[0] : -1e-6 * b[0];                   // ties of the regret: cheapest insertion first
+        for (let j = 1; j < K; j++) val += (b[j] < INF ? b[j] : 1e9) - b[0];
+        if (val > pv) { pv = val; pk = k; pr = r1; }
+      }
+      if (pk < 0) {                                                // no customer fits anywhere: open a route
+        pk = stuck; const R = M.openRoute(P, left[pk]); done[pk] = 1;
+        for (let k = 0; k < q; k++) ins[k].push(done[k] ? [INF, -1] : calc(left[k], R));
+        continue;
+      }
+      const R = P.routes[pr]; M.insertAt(P, R, ins[pk][pr][1], left[pk]); done[pk] = 1;
+      for (let k = 0; k < q; k++) if (!done[k]) ins[k][pr] = calc(left[k], R);
+    }
+  }
+  E['alns-f'] = (env, init) => {
+    const I = env.I, rand = env.rand, ctx = ctxOf(I, env.cfg), n = I.n, N = I.n + I.t, D = I.D, NN = I.N;
+    const P = Object.assign({ w: 0.05, cool: 0.00193, react: 0.1, eta: 0.025, xi: 0.4, qmax: 100, s1: 33, s2: 9, s3: 13, seg: 100 }, env.params);
+    const seg = Math.max(1, Math.round(P.seg));
+    let maxD = 0, maxQ = 1e-9; for (let k = 0; k < D.length; k++) if (D[k] > maxD) maxD = D[k]; for (let c = 0; c < n; c++) maxQ = Math.max(maxQ, I.dem[c]);
+    const qa = Math.max(1, Math.min(4, n - 1)), qb = Math.max(qa, Math.min(Math.round(P.qmax), Math.floor(P.xi * n)));
+    let cur = copySol(init), curO = env.obj(cur);
+    const Tstart = -P.w * Math.max(solCost(I, cur), 1e-9) / Math.log(0.5), cool = Math.pow(P.cool, 1 / Math.max(1, env.iters)); let temp = Tstart;
+    const useHist = N * N <= 4000000, H = useHist ? new Float32Array(N * N).fill(3.4e38) : null;   // historical node-pair table (left out above 2000 nodes)
+    const nodeOf = x => x;                                         // customers 0..n-1, depots n..n+t-1, as in the distance matrix
+    const record = (s, o) => { if (!useHist) return; for (const r of s.routes) { let a = n + r.d; for (const c of r.nodes) { if (o < H[a * N + c]) H[a * N + c] = o; a = c; } const e = a * N + n + r.d; if (o < H[e]) H[e] = o; } };
+    const mix = x => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
+    const hashOf = s => { let h1 = 0, h2 = 0; for (const r of s.routes) { let a = n + r.d; const arc = (u, v) => { const k = u * N + v; h1 = (h1 + mix(k)) >>> 0; h2 = (h2 + mix(k ^ 0x5bd1e995)) >>> 0; }; for (const c of r.nodes) { arc(a, c); a = c; } arc(a, n + r.d); } return h1 + ':' + h2; };
+    const visited = new Set([hashOf(cur)]); record(cur, curO);
+    const DESTROY_F = [
+      (Pt, q) => M.DESTROY.random(Pt, q, rand),
+      (Pt, q) => {                                                 // worst, p = 3
+        const cand = []; Pt.routes.forEach(R => R.nodes.forEach((c, i) => cand.push([M.removalGain(Pt, R, i), c]))); cand.sort((a, b2) => b2[0] - a[0]);
+        const rm = []; while (rm.length < q && cand.length) { const idx = Math.min(cand.length - 1, Math.floor(Math.pow(rand(), 3) * cand.length)); rm.push(cand[idx][1]); cand.splice(idx, 1); }
+        rm.forEach(c => M.removeCust(Pt, c)); return rm;
+      },
+      (Pt, q) => {                                                 // Shaw, p = 6
+        const rm = [rint(rand, n)], gone = new Uint8Array(n); gone[rm[0]] = 1;
+        while (rm.length < q) {
+          const r = rm[rint(rand, rm.length)], cand = [];
+          for (const c of ctx.adj[r]) { if (gone[c]) continue; cand.push([9 * D[r * NN + c] / maxD + 2 * Math.abs(I.dem[r] - I.dem[c]) / maxQ + (Pt.where[c] === Pt.where[r] ? 0 : 3), c]); if (cand.length >= 100) break; }
+          if (!cand.length) break; cand.sort((a, b2) => a[0] - b2[0]);
+          const c = cand[Math.min(cand.length - 1, Math.floor(Math.pow(rand(), 6) * cand.length))][1]; gone[c] = 1; rm.push(c);
+        }
+        rm.forEach(c => M.removeCust(Pt, c)); return rm;
+      },
+      (Pt, q) => {                                                 // cluster
+        const rm = [], used = new Uint8Array(Pt.routes.length), gone = new Uint8Array(n); let seed = rint(rand, n);
+        while (rm.length < q) {
+          let r = used[Pt.where[seed]] ? -1 : Pt.where[seed];
+          if (r < 0) for (const c of ctx.adj[seed]) if (!gone[c] && !used[Pt.where[c]]) { r = Pt.where[c]; break; }
+          if (r < 0) break;
+          used[r] = 1; const nodes = Pt.routes[r].nodes, L = nodes.length; let take;
+          if (L <= 2) take = nodes.slice();
+          else {
+            const es = []; for (let a = 0; a < L; a++) for (let b2 = a + 1; b2 < L; b2++) es.push([D[nodes[a] * NN + nodes[b2]], a, b2]);
+            es.sort((x, y) => x[0] - y[0]);
+            const comp = Array.from({ length: L }, (_, k) => k), find = x => (comp[x] === x ? x : (comp[x] = find(comp[x])));
+            let comps = L; for (const e of es) { if (comps === 2) break; const a = find(e[1]), b2 = find(e[2]); if (a !== b2) { comp[a] = b2; comps--; } }
+            const pick = find(rint(rand, L)); take = []; for (let a = 0; a < L; a++) if (find(a) === pick) take.push(nodes[a]);
+          }
+          for (const c of take) { gone[c] = 1; rm.push(c); }
+          seed = take[rint(rand, take.length)];
+        }
+        rm.forEach(c => M.removeCust(Pt, c)); return rm;
+      },
+      (Pt, q) => {                                                 // historical node-pair, p = 3
+        const cand = [];
+        for (const R of Pt.routes) { const dn = n + R.d, L = R.nodes.length; for (let i = 0; i < L; i++) { const c = R.nodes[i], pv = i ? R.nodes[i - 1] : dn, nx = i + 1 < L ? R.nodes[i + 1] : dn; cand.push([H[pv * N + c] + H[c * N + nx], c]); } }
+        cand.sort((a, b2) => b2[0] - a[0]);
+        const rm = []; while (rm.length < q && cand.length) { const idx = Math.min(cand.length - 1, Math.floor(Math.pow(rand(), 3) * cand.length)); rm.push(cand[idx][1]); cand.splice(idx, 1); }
+        rm.forEach(c => M.removeCust(Pt, c)); return rm;
+      },
+    ];
+    const ND = useHist ? 5 : 4, NR = 4, NNS = 2, DN = ['random', 'worst', 'shaw', 'cluster', 'history'], RN = ['greedy', 'regret2', 'regret3', 'regretm'];
+    const wd = new Array(ND).fill(1), wr = new Array(NR).fill(1), wn = new Array(NNS).fill(1), scd = new Array(ND).fill(0), scr = new Array(NR).fill(0), scn = new Array(NNS).fill(0), usd = new Array(ND).fill(0), usr = new Array(NR).fill(0), usn = new Array(NNS).fill(0);
+    const roulette = ws => { let sum = 0; for (const x of ws) sum += x; let x = rand() * sum; for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return i; } return ws.length - 1; };
+    const adapt = (ws, sc, us) => { for (let i = 0; i < ws.length; i++) { if (us[i] > 0) ws[i] = Math.max(0.01, (1 - P.react) * ws[i] + P.react * sc[i] / us[i]); sc[i] = 0; us[i] = 0; } };
+    return {
+      one() {
+        const di = roulette(wd), ri = roulette(wr), ni = roulette(wn), q = qa + rint(rand, qb - qa + 1);
+        const Pt = M.mkPart(I, cur), rm = DESTROY_F[di](Pt, q); M.compact(Pt);
+        repairRegretK(Pt, rm, ri === 0 ? 1 : ri === 1 ? 2 : ri === 2 ? 3 : Pt.routes.length, ni === 1 ? P.eta * maxD : 0, rand); M.compact(Pt);
+        const cand = M.partSol(Pt), o = env.obj(cand); record(cand, o);
+        let score = 0;
+        if (o < curO - temp * Math.log(1 - rand())) {
+          const h = hashOf(cand), isNew = !visited.has(h); visited.add(h);
+          if (o < env.bestO - EPS) { env.offer(cand, o); score = P.s1; } else if (isNew) score = o < curO - EPS ? P.s2 : P.s3;
+          cur = cand; curO = o; if (visited.size > 2000000) visited.clear();
+        }
+        scd[di] += score; scr[ri] += score; scn[ni] += score; usd[di]++; usr[ri]++; usn[ni]++;
+        env.stats['removal:' + DN[di]] = (env.stats['removal:' + DN[di]] || 0) + 1; env.stats['insertion:' + RN[ri]] = (env.stats['insertion:' + RN[ri]] || 0) + 1;
+        if (env.it % seg === 0) { adapt(wd, scd, usd); adapt(wr, scr, usr); adapt(wn, scn, usn); }
+        temp *= cool;
+      },
+      get current() { return cur; },
+    };
+  };
+
   /* ================================================================== catalogue (used by the Solver and checked by the tests) */
   const G = { A: 'Trajectory methods', B: 'Multi-start', C: 'Destroy & repair', D: 'Population & elite pool', E: 'Random-key search' };
   const META = [
@@ -834,16 +1152,21 @@
     ['grasp', 'B', 'GRASP', 'one construction + local search', 'Randomised nearest-neighbour construction (restricted candidate list of the best 20 %) followed by the local search, repeated.', 'alpha = 0.056 (tuned with irace)', ['feo1995', 'prins2006']],
     ['msls', 'B', 'Multi-start local search', 'one random decode + local search', 'Local search from solutions decoded from random priority keys (optimal split), repeated.', 'none', ['marti2013', 'prins2004']],
     ['alns', 'C', 'Adaptive large neighbourhood search', 'one destroy + repair', 'Random, worst and related (Shaw) removal with greedy and regret-2 insertion, chosen by roulette wheel; weights adapted every 100 iterations; annealing acceptance.', 'removal 5-20 % of n, segment 100, reaction 0.1, scores 33/9/3', ['ropke2006', 'pisinger2007']],
+    ['alns-f', 'C', 'Adaptive large neighbourhood search (upgraded)', 'one destroy + repair', 'Upgraded variant of the study: random, worst, Shaw, cluster and historical node-pair removal with greedy, regret-2, regret-3 and regret-m insertion, each with or without noise, chosen by roulette wheel; simulated-annealing acceptance.', 'removal 4 to min(83, 0.39 n), segment 130, reaction 0.136, scores 23/38/35, noise 0.063 (tuned with irace)', ['ropke2006', 'pisinger2007']],
     ['lns', 'C', 'Large neighbourhood search', 'one destroy + repair', 'The same destroy and repair operators as ALNS chosen uniformly at random; only non-worsening solutions are accepted.', 'removal 5-20 % of n', ['shaw1998']],
     ['ig', 'C', 'Iterated greedy (LNS variant)', 'one destroy + repair', 'A fixed large-neighbourhood search in the iterated-greedy style: removes 10 % random customers, reinserts them greedily (cheapest feasible insertion) and accepts within a small acceptance band.', 'removal 10 %, band 0.2 %', ['shaw1998', 'ruiz2007']],
     ['ig-f', 'C', 'Iterated greedy with local search (upgraded)', 'one destroy + repair + local search', 'Upgraded variant of the study: removes a fraction of random customers, reinserts them by cheapest insertion in random order, improves the result by local search and accepts a worse solution with a constant-temperature rule.', 'removal 11.1 % of n, temperature 0.214 x mean edge (tuned with irace)', ['ruiz2007']],
     ['ga', 'D', 'Memetic genetic algorithm', 'one child', 'Giant-tour chromosomes (+ depot genes), binary tournament, order crossover, optimal split decoding, local search on every child; steady-state replacement of the worst.', 'population 20, mutation 10 %', ['prins2004', 'vidal2012']],
     ['aco', 'D', 'Ant colony (MAX-MIN)', 'one ant + local search', 'Ants build routes by probabilistic nearest-neighbour steps weighted by pheromone and 1/distance, then the local search; the colony best (every 5th cycle the global best) reinforces its arcs.', '11 ants, alpha 3.55, beta 6.08, rho 0.268 (tuned with irace)', ['bullnheimer1999', 'stutzle2000']],
     ['grasppr', 'D', 'GRASP + path relinking', 'one GRASP + one relinking', 'Each GRASP local optimum is relinked towards a random elite solution on giant tours; the best intermediate tour is improved and offered to the elite pool.', 'elite 8, relink at 25/50/75 %', ['resende2005', 'prins2006', 'sorensen2013']],
+    ['grasppr-f', 'D', 'GRASP + evolutionary path relinking (upgraded)', 'one construction + relinking, or one elite pair', 'Upgraded variant of the study: randomised Clarke-Wright savings + local search; the local optimum is relinked in both directions with an elite solution chosen by distance, the best intermediate tour is improved; a distance-based elite pool; some iterations relink two elite solutions (evolutionary path relinking).', 'savings skip probability 0.240, elite 64, elite-elite relinking 0.487 (tuned with irace)', ['resende2005', 'resende2004']],
     ['scatter', 'D', 'Scatter search', 'one combination', 'Diversified pool -> reference set (6 best + 4 most distant) -> every pair combined by path relinking and improved -> reference set updated; diverse members regenerated when it stalls.', 'b1 = 6, b2 = 4, pool 16', ['glover1998', 'marti2006', 'russell2006']],
+    ['scatter-f', 'D', 'Scatter search, common-arc combination (upgraded)', 'one combination or one new start', 'Upgraded variant of the study: two solutions are combined by keeping their common arcs and reinserting the other customers by regret-2 insertion, then local search; a better child enters the reference set at once (dynamic update); when no pair is left the worst members are replaced by distant new local optima.', 'reference set 12, regenerated members 6 (tuned with irace)', ['russell2006', 'marti2006']],
     ['brkga', 'E', 'Biased random-key GA', 'one decoded individual', 'Key vectors decoded to routes; elite 20 %, mutants 15 %, each child gene inherited from an elite parent with probability 0.7.', 'population 30', ['goncalves2011', 'bean1994']],
+    ['brkga-f', 'E', 'Multi-parent BRKGA with local search (upgraded)', 'one decoded and improved individual', 'Upgraded variant of the study: each child takes its genes from three parents (two elite) with probabilities by rank; every decoded solution is improved by local search and written back to the keys; restart after a run of generations without improvement.', 'population 7, elite 28 %, mutants 5.7 %, restart after 69 generations (tuned with irace)', ['andrade2021', 'goncalves2011']],
     ['pso', 'E', 'Particle swarm (random keys)', 'one particle move', 'Particles move in key space with inertia 0.9 -> 0.4, c1 = c2 = 1.5, velocity clamp 0.5, positions wrapped modulo 1.', 'swarm 42, inertia 0.743 -> 0.310, c1 1.30, c2 2.10, vmax 0.197 (tuned with irace)', ['kennedy1995', 'ai2009']],
     ['de', 'E', 'Differential evolution (rand/1/bin)', 'one trial vector', 'Mutant = x1 + F (x2 - x3), binomial crossover, greedy one-to-one replacement.', 'NP 20, F 0.5, CR 0.9', ['storn1997', 'teoh2015']],
+    ['de-f', 'E', 'Differential evolution with local search (upgraded)', 'one decoded and improved trial vector', 'Upgraded variant of the study: DE/rand/1/bin with a scale factor drawn for every trial vector; every decoded solution is improved by local search and written back to the trial vector.', 'NP 10, CR 0.807, F in [0.025, 0.140] (tuned with irace)', ['storn1997', 'teoh2015']],
     ['rkrs', 'E', 'Random-key random search (control)', 'one random decode', 'Draws a fresh random key vector each iteration and keeps the best decode: the control baseline of the random-key family, not a published method.', 'none', []],
   ];
   META.forEach(m => { V.METHODS[m[0]] = { id: m[0], group: m[1], groupName: G[m[1]], label: m[2], unit: m[3], desc: m[4], params: m[5], refs: m[6] }; });
@@ -851,7 +1174,7 @@
 
   /* short citation labels; the full entries (checked against Crossref / the publishers) are in the reference list of learn.html (ids ref-<key>) */
   V.REF_SHORT = {
-    christiaens2020: 'Christiaens & Vanden Berghe (2020)', subramanian2010: 'Subramanian et al. (2010)', penna2013: 'Penna, Subramanian & Ochi (2013)', hemmelmayr2009: 'Hemmelmayr, Doerner & Hartl (2009)', lourenco2003: 'Lourenço, Martin & Stützle (2003)', kirkpatrick1983: 'Kirkpatrick et al. (1983)', osman1993: 'Osman (1993)',
+    christiaens2020: 'Christiaens & Vanden Berghe (2020)', subramanian2010: 'Subramanian et al. (2010)', penna2013: 'Penna, Subramanian & Ochi (2013)', hemmelmayr2009: 'Hemmelmayr, Doerner & Hartl (2009)', resende2004: 'Resende & Werneck (2004)', andrade2021: 'Andrade et al. (2021)', lourenco2003: 'Lourenço, Martin & Stützle (2003)', kirkpatrick1983: 'Kirkpatrick et al. (1983)', osman1993: 'Osman (1993)',
     dueck1990: 'Dueck & Scheuer (1990)', dueck1993: 'Dueck (1993)', glover1989: 'Glover (1989)', gendreau1994: 'Gendreau, Hertz & Laporte (1994)', mladenovic1997: 'Mladenović & Hansen (1997)',
     kytojoki2007: 'Kytöjoki et al. (2007)', feo1995: 'Feo & Resende (1995)', prins2006: 'Prins, Prodhon & Wolfler Calvo (2006)', marti2013: 'Martí, Resende & Ribeiro (2013)',
     prins2004: 'Prins (2004)', ropke2006: 'Ropke & Pisinger (2006)', pisinger2007: 'Pisinger & Ropke (2007)', shaw1998: 'Shaw (1998)', ruiz2007: 'Ruiz & Stützle (2007)',
