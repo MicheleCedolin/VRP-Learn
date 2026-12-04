@@ -12,14 +12,14 @@ test('all examples are bundled and parse', () => {
   const sb = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'docs', 'assets', 'instances.js'), 'utf8'), sb);
   const list = sb.window.VRP_INSTANCES;
-  assert.strictEqual(list.length, 167);
+  assert.strictEqual(list.length, 179);              // the 167 instances of the study + 12 small ones for the exact solver
   const sets = {}; list.forEach(e => { sets[e.set] = (sets[e.set] || 0) + 1; });
-  assert.deepStrictEqual(sets, { x: 100, cmt: 14, golden: 20, cordeau: 33 });
+  assert.deepStrictEqual(sets, { small: 12, x: 100, cmt: 14, golden: 20, cordeau: 33 });
   for (const e of list) {
     assert.ok(!/^https?:/.test(e.url), e.name + ' is not local: ' + e.url);
     assert.ok(/^https:\/\//.test(e.source), e.name + ' has no source URL');
     const I = V.parseInstance(fs.readFileSync(path.join(root, 'docs', e.url), 'utf8'), e.name);
-    assert.ok(I.n >= 40 && I.t >= 1 && I.dem.length === I.n && I.dem.every(q => q > 0), e.name);
+    assert.ok(I.n >= (e.set === 'small' ? 15 : 40) && I.t >= 1 && I.dem.length === I.n && I.dem.every(q => q > 0), e.name);
     assert.strictEqual(I.t > 1, e.kind === 'mdvrp', e.name + ' kind');
     assert.strictEqual(I.n, e.n, e.name + ' size in the list'); assert.strictEqual(isFinite(I.Dmax[0]), e.limit, e.name + ' limit flag');
     if (e.kind === 'cvrp') assert.ok(e.bks > 0 && e.bksStatus === 'verified', e.name + ' best-known value');
