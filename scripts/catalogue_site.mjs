@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VRP = createRequire(import.meta.url)(path.join(ROOT, 'docs', 'assets', 'vrp.js'));
-const setOf = (name, kind) => kind === 'mdvrp' ? 'cordeau' : /^X-/.test(name) ? 'x' : /^CMT/.test(name) ? 'cmt' : /^Golden/.test(name) ? 'golden' : 'other';
+const setOf = (name, kind) => kind === 'mdvrp' ? 'cordeau' : /^X-/.test(name) ? 'x' : /^CMT/.test(name) ? 'cmt' : /^Golden/.test(name) ? 'golden' : /^[AEP]-n/.test(name) ? 'small' : 'other';
 const lines = fs.readFileSync(path.join(ROOT, 'data', 'catalogue.tsv'), 'utf8').split('\n').filter(l => l.length);
 const head = lines[0].split('\t');
 const out = lines.slice(1).map(l => {
