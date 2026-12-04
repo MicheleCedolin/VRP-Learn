@@ -188,8 +188,9 @@ test('tuned parameters: SISR reads its parameters, and every tuned method differ
   const P01 = V.parseInstance(fs.readFileSync(path.join(__dirname, '..', 'docs', 'data', 'mdvrp', 'p01'), 'utf8'), 'p01');
   for (const m of Object.keys(V.TUNED_PARAMS)) {
     if (m === 'ga-f') { assert.notStrictEqual(traceOn(P01, m, { defaults: 'tuned' }, 150), traceOn(P01, m, { defaults: 'literature' }, 150), m); continue; }      // both parameter sets solve CMT1 within the first individuals
-    if (m.endsWith('-f')) { const k = m === 'scatter-f' ? 200 : ITERS[m] * 4; assert.notStrictEqual(trace(m, { defaults: 'tuned' }, k), trace(m, { defaults: 'literature' }, k), m); continue; }      // small instance: compare the search trajectories
-    const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : 2500; assert.notStrictEqual(run(m, { defaults: 'tuned' }, it), run(m, { defaults: 'literature' }, it), m);
+    if (m.endsWith('-f')) { const k = m === 'scatter-f' ? 200 : ITERS[m] * 4; if (trace(m, { defaults: 'tuned' }, k) === trace(m, { defaults: 'literature' }, k)) assert.notStrictEqual(traceOn(P01, m, { defaults: 'tuned' }, k), traceOn(P01, m, { defaults: 'literature' }, k), m); continue; }      // small instance: compare the search trajectories
+    const it = ['aco', 'pso', 'grasp'].includes(m) ? 200 : 2500;
+    if (run(m, { defaults: 'tuned' }, it) === run(m, { defaults: 'literature' }, it)) assert.notStrictEqual(trace(m, { defaults: 'tuned' }, it), trace(m, { defaults: 'literature' }, it), m);      // the same end cost (CMT1 is often solved to the optimum): then the trajectories must differ
   }
   assert.strictEqual(run('ils', {}, 300), run('ils', { defaults: 'literature' }, 300), 'ILS keeps its own constants');
   assert.ok(V.calibrate(I, 'sisr', 1) >= 20 && V.calibrate(I, 'sisr', 1, { defaults: 'literature' }) >= 20);
