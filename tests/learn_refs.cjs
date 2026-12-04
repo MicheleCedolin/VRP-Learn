@@ -78,4 +78,14 @@ test('method counts written in the pages match the method catalogue', () => {
   assert.ok(!/\b20 (search )?methods\b/.test(index + html + readme), 'stale "20 methods"');
 });
 
+test('app version: CITATION.cff, VRP.VERSION and the cite footers agree', () => {
+  const cff = fs.readFileSync(path.join(root, 'CITATION.cff'), 'utf8'), ver = (cff.match(/^version:\s*([\w.-]+)/m) || [])[1];
+  assert.ok(ver, 'version in CITATION.cff');
+  assert.strictEqual(V.VERSION, ver, 'VRP.VERSION');
+  for (const f of ['index.html', 'learn.html']) {
+    const page = fs.readFileSync(path.join(root, 'docs', f), 'utf8');
+    assert.ok(page.includes('<footer id="cite">') && page.includes('(version <span class="appver">' + ver + '</span>)'), f + ' cite footer');
+  }
+});
+
 console.log(passed + ' passed');
