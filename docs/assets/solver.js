@@ -27,6 +27,7 @@
 
   let I = null, entry = null;                       // loaded instance and its catalogue entry (for the reference value)
   let runs = [], viewIdx = -1, runner = null, solving = false, tStart = 0, axis = 'iter', src = 'bench', raf = 0;
+  let sessCfg = null;                              // settings of the current / last solve (written to the CSV files)
   let cmpMode = false, cmpIds = [], hiMethod = null, session = 0, calW = null, calReq = 0, calSent = null;     // compare mode: methods of the current session, highlighted method, calibration worker
 
   /* ------------------------------------------------------------------ controls */
@@ -270,12 +271,13 @@
     const code = methods.includes('custom') ? $('customCode').value : '';
     if (methods.includes('custom') && !code.trim()) { $('customBox').open = true; status('The custom method is empty: paste your code into “Your own method” (or press “Load the example”) first.'); return; }
     const effort = $('effort').value, base = { construct: $('construct').value, ops: selectedOps(), k: clamp(+$('k').value || 12, 3, 40) };
+    sessCfg = { instance: I.name, effort, secs: effort === 'custom' ? null : EFFORT_S[effort] || EFFORT_S.standard, construct: base.construct, ops: base.ops.slice(), k: base.k };
     const calBase = Object.assign({ code }, base);
     dropCalWorker();
     const my = ++session;
     solving = true; cmpMode = methods.length > 1; cmpIds = methods.slice(); hiMethod = null; runs = []; viewIdx = -1; tStart = performance.now();
     $('solve').disabled = true; $('stop').disabled = false; $('prog').hidden = true;
-    ['dlSol', 'dlCsv', 'dlMap', 'dlConv'].forEach(id => { $(id).disabled = true; });
+    ['dlSol', 'dlCsv', 'dlMap', 'dlConv', 'dlConvCsv'].forEach(id => { $(id).disabled = true; });
     if (cmpMode) $('zoom').checked = true;                      // compare curves are easier to read zoomed on the converged part (can be switched off)
     setTableMode(); schedule();
     const iters = {};
@@ -331,7 +333,7 @@
     const what = f.length + (f.length === 1 ? ' run' : ' runs') + (cmpMode ? ' of ' + new Set(f.map(r => r.method)).size + ' methods' : '');
     status(f.length ? (cut ? 'Stopped after ' + fmt(el, 1) + ' s; ' + what + ' reported (stopped runs are partial and left out of the mean ± sd when complete runs exist).' : 'Done: ' + what + ' in ' + fmt(el, 1) + ' s wall time.' + (cmpMode ? ' Ranking and charts below.' : '') +
       (startRepaired ? ' The constructed start used more vehicles than a depot has, so all runs started from a repaired, feasible solution.' : '')) : 'No run finished.');
-    $('dlSol').disabled = !f.length; $('dlCsv').disabled = !f.length; $('dlMap').disabled = !f.length; $('dlConv').disabled = !f.length;
+    $('dlSol').disabled = !f.length; $('dlCsv').disabled = !f.length; $('dlMap').disabled = !f.length; $('dlConv').disabled = !f.length; $('dlConvCsv').disabled = !f.length;
   }
   function stopSolve(silent) {
     if (!solving) return;
@@ -625,13 +627,17 @@
   function updateRank() {
     if (!cmpMode) return;
     const gs = methodGroups().filter(g => g.S).sort((a, b) => a.S.mean - b.S.mean), tb = $('rankTable').tBodies[0];
+    const target = sessCfg && sessCfg.secs; let off = 0;
     tb.innerHTML = gs.map((m, i) => {
-      const gap = refGap(m.S.mean);
+      const gap = refGap(m.S.mean), tm = RunStats.mean(m.runs.map(r => r.seconds)), bad = target && m.complete && Math.abs(tm / target - 1) > 0.25;
+      if (bad) off++;
+      const tcell = bad ? '<td class="num warn" title="mean run time is ' + fmt(100 * (tm / target - 1), 0) + ' % off the target of ' + target + ' s">' + fmt(tm, 2) + ' ⚠</td>' : tdc(fmt(tm, 2), 'num');
       return '<tr data-m="' + m.id + '" class="' + (i === 0 ? 'best ' : '') + (m.id === hiMethod ? 'sel' : '') + '">' + tdc(i + 1, 'num') +
         '<td title="' + VRP.METHODS[m.id].label + '"><b>' + m.id + '</b> <span class="small">' + VRP.METHODS[m.id].label + '</span></td>' + tdc(fmt(m.S.mean, 1), 'num') + tdc(m.S.n > 1 ? fmt(m.S.sd, 1) : '–', 'num') + tdc(fmt(m.S.min, 1), 'num') +
-        tdc(isNaN(gap) ? '–' : fmtGap(gap), 'num') + tdc(fmt(RunStats.mean(m.runs.map(r => r.seconds)), 2), 'num') + tdc(m.runs[0].iters.toLocaleString('en-US'), 'num') + tdc(m.S.n + (m.complete ? '' : ' (' + m.all.length + ')'), 'num') + '</tr>';
+        tdc(isNaN(gap) ? '–' : fmtGap(gap), 'num') + tcell + tdc(m.runs[0].iters.toLocaleString('en-US'), 'num') + tdc(m.S.n + (m.complete ? '' : ' (' + m.all.length + ')'), 'num') + '</tr>';
     }).join('');
-    $('rankNote').textContent = 'Ranked by the mean final cost over runs that use the same seeds. sd is the sample standard deviation. With few runs the ranking is only indicative: a difference of means below about one sd is no evidence that one method is better. Iterations were sized so that one run takes about the same compute time; check the time column.';
+    $('rankNote').textContent = 'Ranked by the mean final cost over runs that use the same seeds. sd is the sample standard deviation. With few runs the ranking is only indicative: a difference of means below about one sd is no evidence that one method is better. Iterations were sized so that one run takes about the same compute time; check the time column.' +
+      (off ? ' ⚠ marks ' + off + (off === 1 ? ' method whose' : ' methods whose') + ' mean run time is more than 25 % off the target of ' + target + ' s: for ' + (off === 1 ? 'it' : 'them') + ' the comparison at equal time is only approximate (the timing probe is short; parallel workers share the CPU).' : '');
   }
   $('rankTable').tBodies[0].addEventListener('click', e => {
     const tr = e.target.closest('tr'); if (!tr) return;
@@ -701,9 +707,16 @@
     download(I.name.replace(/[^\w.-]+/g, '_') + '.best.sol', lines.join('\n') + '\nCost ' + r.cost.toFixed(4) + '\n');
   });
   $('dlCsv').addEventListener('click', () => {
-    const rows = ['method,run,seed,cost,gap_pct,routes,seconds,seconds_to_best,iterations,feasible,status'];
-    runs.filter(r => r.sol).forEach(r => rows.push([r.method, r.k, r.seed, r.cost, isNaN(refGap(r.cost)) ? '' : refGap(r.cost).toFixed(4), nRoutes(r), r.seconds.toFixed(3), (r.toBest || 0).toFixed(3), r.iter, isFeasible(r), r.status].join(',')));
+    const c = sessCfg || {}, when = new Date().toISOString(), q = v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
+    const rows = ['instance,method,run,seed,cost,gap_pct,routes,seconds,seconds_to_best,iterations,feasible,status,target_s,construct,operators,k,param_set,app_version,exported_at'];
+    runs.filter(r => r.sol).forEach(r => rows.push([q(c.instance || I.name), r.method, r.k, r.seed, r.cost, isNaN(refGap(r.cost)) ? '' : refGap(r.cost).toFixed(4), nRoutes(r), r.seconds.toFixed(3), (r.toBest || 0).toFixed(3), r.iter, isFeasible(r), r.status,
+      c.secs || '', c.construct || '', (c.ops || []).join(' '), c.k || '', r.method === 'custom' ? 'custom' : (VRP.STUDY_CONFIG || {})[r.method] || 'literature', VRP.VERSION || '', when].join(',')));
     download(I.name.replace(/[^\w.-]+/g, '_') + '.runs.csv', rows.join('\n') + '\n', 'text/csv');
+  });
+  $('dlConvCsv').addEventListener('click', () => {                    // the best-so-far trace of every run: the data behind the convergence chart
+    const rows = ['method,run,seed,iteration,seconds,best_cost'];
+    runs.filter(r => r.sol && r.hist.length).forEach(r => r.hist.forEach(p => rows.push([r.method, r.k, r.seed, p[0], (p[2] / 1000).toFixed(3), p[1]].join(','))));
+    download(baseName() + '.convergence.csv', rows.join('\n') + '\n', 'text/csv');
   });
 
   /* PNG of a chart canvas on the page background (the canvases themselves are transparent) */
@@ -753,8 +766,48 @@
 
   window.addEventListener('resize', schedule);
 
+  /* ------------------------------------------------------------------ the address bar mirrors the settings, so a set-up can be shared or
+   * bookmarked (read back by init below). Uploaded files and the code of a custom method are not part of the link. */
+  let urlReady = false;
+  function settingsQuery() {
+    const q = new URLSearchParams(), expert = !document.body.classList.contains('simple');
+    q.set('mode', expert ? 'expert' : 'simple');
+    if (src === 'bench' && $('bench').value) q.set('inst', $('bench').value);
+    else if (src === 'random') q.set('rnd', [$('n').value, $('t').value, $('gseed').value, $('rs').value, $('clustered').checked ? 1 : 0].join(','));
+    if (expert && $('compare').checked) {
+      const sel = cmpSelected().filter(id => id !== 'custom'), key = sel.slice().sort().join(',');
+      const named = Object.keys(COMPARE_SETS).find(k => COMPARE_SETS[k]().slice().sort().join(',') === key);
+      if (sel.length) q.set('compare', named || sel.join(','));
+    } else if ($('method').value !== 'custom' && $('method').value !== 'sisr') q.set('method', $('method').value);
+    if ($('effort').value === 'custom') q.set('iters', $('iters').value); else if ($('effort').value !== 'standard') q.set('effort', $('effort').value);
+    if ($('runs').value !== '5') q.set('runs', $('runs').value);
+    if (expert) {
+      if ($('seed').value !== '1') q.set('seed', $('seed').value);
+      if ($('construct').value !== 'savings') q.set('construct', $('construct').value);
+      if ($('preset').value === 'custom') q.set('ops', selectedOps().join(',')); else if ($('preset').value !== 'full') q.set('ops', $('preset').value);
+      if ($('k').value !== '12') q.set('k', $('k').value);
+    }
+    return q;
+  }
+  function syncUrl() {
+    if (!urlReady || !window.history || !history.replaceState) return;
+    try { history.replaceState(null, '', location.pathname + '?' + settingsQuery().toString() + location.hash); } catch (e) { /* file:// pages */ }
+  }
+  ['change', 'input'].forEach(ev => document.querySelector('.controls').addEventListener(ev, () => setTimeout(syncUrl, 0)));
+  document.querySelector('.controls').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(syncUrl, 0); });
+  document.querySelectorAll('#modeSeg [data-mode]').forEach(b => b.addEventListener('click', () => setTimeout(syncUrl, 0)));
+  $('copyLink').addEventListener('click', async e => {
+    e.preventDefault(); urlReady = true; syncUrl();
+    const extra = src === 'file' ? ' Your file is not part of the link: whoever opens it chooses the same file again.' : '';
+    try { await navigator.clipboard.writeText(location.href); $('copyNote').textContent = 'Copied.' + extra; }
+    catch (err) { $('copyNote').textContent = 'Copy this address: ' + location.href + extra; }
+    setTimeout(() => { $('copyNote').textContent = ''; }, 8000);
+  });
+
   /* ------------------------------------------------------------------ start-up; optional URL parameters:
-   * ?inst=p01 (benchmark) &method=<id> &effort=quick|standard|long &iters=N (custom) &compare=all|core|study|pairs|id,id,… &runs=N &seed=N &workers=N &solve=1 */
+   * ?mode=simple|expert &inst=p01 (benchmark) | &rnd=n,depots,seed[,customers per route,clustered 0|1] &method=<id> &effort=quick|standard|long &iters=N (custom)
+   * &compare=all|core|study|pairs|id,id,… &runs=N &seed=N &construct=savings|sweep|nn &ops=basic|standard|full|op,op,… &k=N &workers=N &solve=1
+   * (all but workers and solve are also written back to the address bar by syncUrl) */
   (async function init() {
     const q = new URLSearchParams(location.search);
     const expertParams = ['method', 'iters', 'compare', 'seed', 'workers'].some(k => q.get(k));
@@ -770,18 +823,31 @@
       const c = q.get('compare'); $('compare').checked = true; setMode();
       setCmp(COMPARE_SETS[c] ? COMPARE_SETS[c]() : c === '1' ? CORE : c.split(',').filter(x => VRP.METHODS[x]));
     }
+    if (['savings', 'sweep', 'nn'].includes(q.get('construct'))) $('construct').value = q.get('construct');
+    if (q.get('ops')) {
+      const o = q.get('ops');
+      if (VRP.PRESETS[o] && ['basic', 'standard', 'full'].includes(o)) { $('preset').value = o; applyPreset(); }
+      else { const set = new Set(o.split(',')); $('preset').value = 'custom'; opChecks().forEach(c => { c.checked = set.has(c.dataset.op); }); }
+    }
+    if (q.get('k')) $('k').value = clamp(Math.round(+q.get('k')) || 12, 3, 40);
     if (q.get('runs')) $('runs').value = q.get('runs');
     if (q.get('seed')) $('seed').value = q.get('seed');
     if (q.get('workers')) $('workers').value = q.get('workers');
     updateEst();
     const want = q.get('inst') && catalogue.some(e => e.name === q.get('inst')) ? q.get('inst') : 'X-n101-k25';
     if (catalogue.length) $('bench').value = want;
+    const rnd = (q.get('rnd') || '').split(',').map(Number);
+    if (q.get('rnd') && rnd.length >= 3 && rnd.every(isFinite)) {
+      selectSrc('random', false); $('n').value = rnd[0]; $('t').value = rnd[1]; $('gseed').value = rnd[2];
+      if (rnd.length > 3) $('rs').value = rnd[3]; $('clustered').checked = rnd[4] === 1;
+    }
     drawAll();
     await loadInstance();
     if (!I) {                                         // offline: fall back to a generated instance
       selectSrc('random', false); await loadInstance();
       status('Benchmark download failed; using a random instance instead. ' + $('status').textContent);
     }
+    urlReady = true; syncUrl();
     if (q.get('solve') === '1' && I) solve();
   })();
 })();

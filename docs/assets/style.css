@@ -192,3 +192,6 @@ body:not(.simple) .simpleonly { display: none; }
 .mtable .mid { display: block; font-family: var(--mono); font-size: .82rem; color: var(--muted); }
 .mtable .try { display: block; font-size: .82rem; margin-top: .2rem; }
 .tag.study { color: var(--ok); border-color: var(--ok); margin-left: 0; }
+td.warn { color: #9a6a00; }
+@media (prefers-color-scheme: dark) { td.warn { color: #e0b44c; } }
+footer#cite { line-height: 1.5; }

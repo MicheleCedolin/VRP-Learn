@@ -135,6 +135,7 @@
         <div class="btns"><button id="solve" type="button" disabled>Solve</button><button id="stop" type="button" class="secondary" disabled>Stop</button></div>
         <progress id="prog" value="0" max="1" hidden></progress>
         <p class="status" id="status" role="status" aria-live="polite"></p>
+        <p class="small"><a href="#" id="copyLink">Copy a link to these settings</a> <span id="copyNote"></span></p>
       </div>
     </div>
 
@@ -163,7 +164,7 @@
           </div>
           <canvas id="conv" width="900" height="520" role="img" aria-label="Convergence of the best cost for every run"></canvas>
           <div class="legend clickable" id="convLegend"></div>
-          <div class="btns"><button id="dlConv" type="button" class="secondary" disabled>Download chart (PNG)</button></div>
+          <div class="btns"><button id="dlConv" type="button" class="secondary" disabled>Download chart (PNG)</button><button id="dlConvCsv" type="button" class="secondary" disabled>Download curves (CSV)</button></div>
         </section>
         <section class="card">
           <h2>Final cost per run <span class="small">(mean ± sd)</span></h2>
@@ -179,13 +180,14 @@
           <h2>Runs <span class="small">(click a row to draw its routes)</span></h2>
           <div class="tablewrap"><table id="runTable"><thead><tr><th class="mcol">method</th><th>#</th><th>seed</th><th class="num">cost</th><th class="num">gap %</th><th class="num">routes</th><th class="num">time s</th><th class="num" title="time at which the final best solution was found">found s</th><th title="feasible?">ok</th></tr></thead><tbody></tbody></table></div>
           <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button></div>
-          <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>.</p>
+          <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>. The runs CSV also records the instance, the time target, the starting solution, the operators, <i>k</i>, the parameter set and the app version, so a result can be traced back to its settings.</p>
         </section>
       </div>
     </div>
   </div>
   <p class="small">The solver is an educational implementation that runs in your browser. Methods marked as tuned use parameters tuned with irace, the others the values of the cited papers (see the method catalogue in the <a href="learn.html#method-catalogue">Learn</a> tab); for large instances or benchmark-quality results use HGS-CVRP, PyVRP or FILO. Best-known values are shown only where we could check them against a published table.</p>
 </main>
+<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.1.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
 <script src="assets/instances.js"></script>
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
