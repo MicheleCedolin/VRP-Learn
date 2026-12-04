@@ -55,10 +55,10 @@
 
   /* "nice" axis ticks covering [lo, hi] */
   function ticks(lo, hi, count) {
-    if (!(hi > lo)) return [lo];
+    if (!(hi > lo) || hi - lo <= Math.max(Math.abs(lo), Math.abs(hi)) * 1e-9) return [(lo + hi) / 2];   // empty or below float resolution
     const raw = (hi - lo) / Math.max(1, count), pow = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / pow;
     const step = (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * pow, out = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toPrecision(12));
+    for (let k = Math.ceil(lo / step); k * step <= hi + step * 1e-9 && out.length < 100; k++) out.push(+(k * step).toPrecision(12));
     return out;
   }
 
