@@ -194,6 +194,8 @@
   }
 
   /* ------------------------------------------------------------------ runs */
+  /* y padding of a chart: a share of the range, or a visible band when all values are (nearly) equal */
+  const padOf = (lo, hi, share) => (hi - lo > Math.max(Math.abs(lo), Math.abs(hi)) * 1e-6 ? (hi - lo) * share : Math.max(1, Math.abs(hi) * 0.001));
   const fmtGap = g => fmt(Math.abs(g) < 0.005 ? 0 : g, 2);          // no "-0.00"
   const refGap = cost => (entry && entry.bks != null && entry.bksStatus !== 'unverified' ? RunStats.gapPct(cost, entry.bks) : NaN);
   const finalStatus = r => r.status === 'done' || r.status === 'stopped' || r.status === 'skipped' || r.status === 'error';
@@ -404,7 +406,8 @@
     g.font = '11px ' + css('--font'); g.lineWidth = 1;
     g.strokeStyle = css('--line'); g.fillStyle = css('--muted');
     g.textAlign = 'right'; g.textBaseline = 'middle';
-    yt.forEach(v => { const y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + w, y); g.stroke(); g.fillText(fmt(v, Math.abs(v) < 100 ? 1 : 0), L - 6, y); });
+    const dy = yt.length > 1 ? Math.abs(yt[1] - yt[0]) : 1, yd = dy >= 1 ? (Math.abs(yt[0]) < 100 ? 1 : 0) : Math.min(4, Math.ceil(-Math.log10(dy) - 1e-9));   // enough decimals to tell the ticks apart
+    yt.forEach(v => { const y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + w, y); g.stroke(); g.fillText(fmt(v, yd), L - 6, y); });
     g.textAlign = 'center'; g.textBaseline = 'top';
     (xt || []).forEach(v => { const x = Math.round(X(v)) + .5; g.beginPath(); g.moveTo(x, T + h); g.lineTo(x, T + h + 4); g.stroke(); g.fillText(v >= 1000 ? fmt(v / 1000, 0) + 'k' : String(+v.toPrecision(4)), x, T + h + 6); });
     g.strokeRect(L + .5, T + .5, w, h);
@@ -465,7 +468,7 @@
     const showRef = entry && entry.bks != null && entry.bksStatus !== 'unverified';
     if (showRef) lo = Math.min(lo, entry.bks);
     if ($('zoom').checked) { let h2 = -Infinity; withHist.forEach(r => { h2 = Math.max(h2, RunStats.valueAt(r.hist, xi, xmax * 0.08)); }); hi = Math.max(lo + 1e-6, Math.min(hi, h2)); }
-    const padY = (hi - lo) * 0.05 || 1; const yr = [lo - padY, hi + padY];
+    const padY = padOf(lo, hi, 0.05); const yr = [lo - padY, hi + padY];
     const P = plot(cv, 0.58, [0, xmax * sx], yr, RunStats.ticks(0, xmax * sx, 5), RunStats.ticks(yr[0], yr[1], 5), axis === 'time' ? 'time (s of compute per run)' : 'iterations');
     const g = P.g, best = bestRun(solving ? runs : statRuns());
     const line = (r, color, w, alpha) => {
@@ -505,7 +508,7 @@
     const showRef = entry && entry.bks != null && entry.bksStatus !== 'unverified';
     let lo = Math.min(...vals, S.mean - S.sd), hi = Math.max(...vals, S.mean + S.sd);
     if (showRef) { lo = Math.min(lo, entry.bks); hi = Math.max(hi, entry.bks); }
-    const padY = (hi - lo) * 0.12 || Math.max(1, Math.abs(hi) * 0.001); const yr = [lo - padY, hi + padY];
+    const padY = padOf(lo, hi, 0.12); const yr = [lo - padY, hi + padY];
     const xr = [0, n + 2.6], P = plot(cv, 0.58, xr, yr, [], RunStats.ticks(yr[0], yr[1], 5), '');
     const g = P.g;
     g.fillStyle = css('--c2'); g.globalAlpha = 0.14; g.fillRect(P.X(0), P.Y(S.mean + S.sd), P.X(n + 0.5) - P.X(0), P.Y(S.mean - S.sd) - P.Y(S.mean + S.sd)); g.globalAlpha = 1;
@@ -543,7 +546,7 @@
     const showRef = entry && entry.bks != null && entry.bksStatus !== 'unverified';
     if (showRef) lo = Math.min(lo, entry.bks);
     if ($('zoom').checked) { let h2 = -Infinity; withH.forEach(r => { h2 = Math.max(h2, RunStats.valueAt(r.hist, 2, xmax * 0.08)); }); hi = Math.max(lo + 1e-6, Math.min(hi, h2)); }
-    const padY = (hi - lo) * 0.05 || 1, yr = [lo - padY, hi + padY];
+    const padY = padOf(lo, hi, 0.05), yr = [lo - padY, hi + padY];
     const P = plot(cv, 0.58, [0, xmax / 1000], yr, RunStats.ticks(0, xmax / 1000, 5), RunStats.ticks(yr[0], yr[1], 5), 'compute time per run (s)'), g = P.g;
     const style = (m, alpha, w) => { g.strokeStyle = MCOL(m.ci); g.setLineDash(MDASH[Math.floor(m.ci / 6) % 3]); g.lineWidth = w; g.globalAlpha = hiMethod && hiMethod !== m.id ? Math.min(alpha, 0.18) : alpha; };
     gs.slice().sort((a, b) => (a.id === hiMethod) - (b.id === hiMethod)).forEach(m => {
@@ -582,7 +585,7 @@
     gs.forEach(g => { g.runs.forEach(r => { lo = Math.min(lo, r.cost); hi = Math.max(hi, r.cost); }); lo = Math.min(lo, g.S.mean - g.S.sd); hi = Math.max(hi, g.S.mean + g.S.sd); });
     const showRef = entry && entry.bks != null && entry.bksStatus !== 'unverified';
     if (showRef) { lo = Math.min(lo, entry.bks); hi = Math.max(hi, entry.bks); }
-    const padY = (hi - lo) * 0.1 || Math.max(1, Math.abs(hi) * 0.001), yr = [lo - padY, hi + padY], n = gs.length;
+    const padY = padOf(lo, hi, 0.1), yr = [lo - padY, hi + padY], n = gs.length;
     const P = plot(cv, 0.58, [0.4, n + 0.6], yr, [], RunStats.ticks(yr[0], yr[1], 5), ''), g = P.g;
     if (showRef) { const y = P.Y(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P.L, y); g.lineTo(P.L + P.w, y); g.stroke(); g.setLineDash([]); }
     gs.forEach((m, i) => {
