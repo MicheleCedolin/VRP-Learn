@@ -103,4 +103,12 @@ test('search lastMove reports the ruined customers, the candidate and the accept
   const traced = V.createSearch(J, init, { mode: 'sisr', iters: 200, seed: 3, trace: true }); traced.step(1e9);
   assert.strictEqual(plain.bestCost, traced.bestCost);                           // tracing does not change the search
 });
+test('ticks: nice steps, and no endless loop when the range is below float resolution', () => {
+  assert.deepStrictEqual(R.ticks(0, 10, 5), [0, 2, 4, 6, 8, 10]);
+  assert.deepStrictEqual(R.ticks(5, 5, 5), [5]);
+  const t = R.ticks(6620.844932736453 - 1e-13, 6620.844932736453 + 1e-13, 5);
+  assert.strictEqual(t.length, 1);
+  const u = R.ticks(393.2, 394.6, 5); assert.ok(u.length >= 3 && u.length <= 15 && new Set(u).size === u.length);
+});
+
 console.log(passed + ' passed (with trace hooks)');
