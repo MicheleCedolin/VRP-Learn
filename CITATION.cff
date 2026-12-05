@@ -8,8 +8,8 @@ authors:
 repository-code: "https://github.com/MicheleCedolin/VRP-Learn"
 url: "https://michelecedolin.github.io/VRP-Learn/"
 license: MIT
-version: 1.3.0
-date-released: 2026-12-04
+version: 1.4.0
+date-released: 2026-12-05
 keywords:
   - vehicle routing problem
   - CVRP

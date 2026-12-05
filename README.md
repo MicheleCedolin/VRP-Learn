@@ -10,7 +10,7 @@ VRP-Learn is a free web application for the capacitated vehicle routing problem 
 
 ## How to use it
 
-1. **Choose the customers**: an example, random customers, or your own table.
+1. **Choose the customers**: an example (pick a benchmark set card, then an instance in its table; a preview shows the depots and customers), random customers, or your own table.
 2. **Press Solve**: the solver tries several times and keeps improving the routes for a few seconds.
 3. **Read the result**: the map of the best routes, the total distance, how fast the cost fell, and how much the tries differ. Download the map (PNG), the best solution or the table of runs (CSV).
 
