@@ -28,12 +28,21 @@
 <main>
 <h1>Learn the VRP: models, variants, heuristics and local-search operators</h1>
 <p class="lead">A compact, referenced guide to the capacitated vehicle routing problem (CVRP) and its multi-depot variant (MDVRP): the mathematical model, the variant landscape, the heuristics used to solve them, every local-search operator implemented in this repository (with animated before/after diagrams) and the benchmark datasets. This page contains no experimental results: run your own, with several seeds, in the <a href="index.html">Solver</a> tab. Bracketed numbers <a href="#refs">[n]</a> point to the reference list; every DOI there was checked against Crossref.</p>
-<div class="toc">
-  <a href="#problem">1 Problem and model</a><a href="#variants">2 Variants</a><a href="#md">3 Single vs multi-depot</a><a href="#heur">4 Heuristics</a>
-  <a href="#ops">5 Local-search operators</a><a href="#bench">6 Benchmarks</a><a href="#open">7 Open code, data, further research</a><a href="#refs">8 References</a>
+<div class="topic-bar"><p class="small">Pick a topic; it opens below the cards. Citation links open the References card.</p><button type="button" class="secondary" id="topic-all">Open all topics</button></div>
+<div class="topic-grid" role="list">
+<a role="listitem" class="tcard" href="#problem" data-topic="problem"><span class="tnum">1</span><b>Problem and model</b><span class="tsum">Two-index flow and set-partitioning formulations of the CVRP, with an interactive explorer.</span><span class="tbadge">2 models · 1 explorer</span></a>
+<a role="listitem" class="tcard" href="#variants" data-topic="variants"><span class="tnum">2</span><b>Variants</b><span class="tsum">Time windows, duration limits, periodic, split-delivery, open, pickup-and-delivery and heterogeneous-fleet VRPs.</span><span class="tbadge">overview table</span></a>
+<a role="listitem" class="tcard" href="#md" data-topic="md"><span class="tnum">3</span><b>Single vs multi-depot</b><span class="tsum">The MDVRP model, what changes with several depots, and assign-first versus joint search.</span><span class="tbadge">1 model · 1 explorer</span></a>
+<a role="listitem" class="tcard" href="#heur" data-topic="heur"><span class="tnum">4</span><b>Heuristics</b><span class="tsum">Construction, local search, metaheuristics, exact methods and the 31 search methods of the Solver.</span><span class="tbadge">6 animations · method catalogue</span></a>
+<a role="listitem" class="tcard" href="#ops" data-topic="ops"><span class="tnum">5</span><b>Local-search operators</b><span class="tsum">Customer, route-pair and depot moves with before/after diagrams, presets and their origin.</span><span class="tbadge">13 diagrams</span></a>
+<a role="listitem" class="tcard" href="#bench" data-topic="bench"><span class="tnum">6</span><b>Benchmarks</b><span class="tsum">X, XML/XL, classical CVRP, Cordeau MDVRP and Solomon sets: content, source, loading in the Solver.</span><span class="tbadge">datasets</span></a>
+<a role="listitem" class="tcard" href="#open" data-topic="open"><span class="tnum">7</span><b>Open code, data, further research</b><span class="tsum">Open-source solvers worth reading, open data and research directions.</span><span class="tbadge">links</span></a>
+<a role="listitem" class="tcard" href="#refs" data-topic="refs"><span class="tnum">8</span><b>References</b><span class="tsum">Sources of the models, operators, benchmarks and of every search method.</span><span class="tbadge">full list</span></a>
 </div>
 
 <!-- ============================================================ 1 -->
+<section class="topic" data-topic="problem">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="problem">1. The problem and its mathematical model</h2>
 <p>Given a depot, a set <i>N</i> = {1,…,<i>n</i>} of customers with demands <i>q<sub>i</sub></i>, a homogeneous fleet of vehicles of capacity <i>Q</i>, and a travel cost <i>c<sub>ij</sub></i> for every pair of locations, the CVRP asks for a set of routes that each start and end at the depot, serve every customer exactly once, respect the capacity, and minimise the total travel cost. The problem was introduced as the "truck dispatching problem" [<a href="#r8">8</a>] and generalises the travelling salesman problem, hence it is NP-hard [<a href="#r13">13</a>]. Overviews: [<a href="#r11">11</a>, <a href="#r26">26</a>].</p>
 
@@ -61,8 +70,11 @@
 <div class="mrow" id="eq-SP4"><div class="meq"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>λ</mi><mi>r</mi></msub><mo>∈</mo><mo stretchy="false">{</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">}</mo></mrow><annotation encoding="application/x-tex">\lambda_r \in \{0,1\}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose">}</span></span></span></span></span></div><div class="mq"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∀</mi><mtext> </mtext><mi>r</mi><mo>∈</mo><mi mathvariant="normal">Ω</mi></mrow><annotation encoding="application/x-tex">\forall\, r \in \Omega</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7335em;vertical-align:-0.0391em;"></span><span class="mord">∀</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord">Ω</span></span></span></span></div><div class="mno">(SP4)</div><div class="mnote">a route is used or not</div></div></div>
 <!-- /math:sp -->
 <p>Ω is exponentially large, so branch-cut-and-price algorithms generate routes by column generation and strengthen the bound with cuts [<a href="#r16">16</a>]; the generic solver of [<a href="#r17">17</a>] applies the same machinery to many variants. These methods are state of the art for exact solution but are still limited to a few hundred customers, which is why heuristics (section 4) are used in practice.</p>
+</section>
 
 <!-- ============================================================ 2 -->
+<section class="topic" data-topic="variants">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="variants">2. Variants</h2>
 <p>Real problems add <em>attributes</em> to the CVRP. Surveys that organise them are [<a href="#r4">4</a>, <a href="#r29">29</a>, <a href="#r26">26</a>]; [<a href="#r30">30</a>] shows how one metaheuristic framework can address many attribute combinations.</p>
 <table>
@@ -78,8 +90,11 @@
 <tr><td>Backhauls, pickup &amp; delivery (VRPB, VRPPD, PDPTW)</td><td>Pickups and deliveries, possibly paired with precedence.</td><td>Load is no longer monotone; pairing and precedence couple routes; see [<a href="#r21">21</a>].</td></tr>
 <tr><td>Heterogeneous fleet / fleet size and mix</td><td>Vehicles differ in capacity and cost.</td><td>Vehicle type becomes a decision; covered by the unified framework of [<a href="#r30">30</a>].</td></tr>
 </tbody></table>
+</section>
 
 <!-- ============================================================ 3 -->
+<section class="topic" data-topic="md">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="md">3. Single depot vs multi-depot</h2>
 <p>The CVRP is the special case <i>t</i> = 1 of the MDVRP with <i>t</i> depots, and the Solver is written for the general case: <em>nothing in the data model, the local search or the exact model is special-cased for a single depot</em>. The multi-depot structure nevertheless changes what a "move" may do, which is the point of this section.</p>
 
@@ -117,10 +132,14 @@
 
 <h3>3.3 Assign first, or search jointly?</h3>
 <p>Fixing the depot of every customer to its nearest depot and then solving one CVRP per depot is the natural "cluster first, route second" approach; it is a simplified version of the assignment step of constructions such as the multi-terminal sweep of Gillett and Johnson [<a href="#r9">9</a>]. Its weakness is structural: the assignment ignores the per-depot fleet and capacity limits, so it can overload a depot (even making the instance infeasible for that assignment), and customers near the border between two depots are often served more cheaply from the other one. Letting the search move customers, routes and whole depot assignments (the moves of section 5.3) removes that restriction at the price of a larger neighbourhood and a more involved feasibility bookkeeping. The <a href="index.html">Solver</a> tab lets you try the construction heuristics and operator sets (with and without the depot moves) on any of the instances.</p>
+</section>
 
 <!-- ============================================================ 4 -->
+<section class="topic" data-topic="heur">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="heur">4. Heuristic approaches</h2>
 <p>The literature groups heuristics into <em>construction</em>, <em>improvement by local search</em>, <em>metaheuristics</em> and <em>matheuristics/exact</em>; see [<a href="#r11">11</a>, <a href="#r4">4</a>]. "In the Solver" says whether the browser Solver uses it; the other entries are described from the literature only.</p>
+<div class="subtab">
 <h3>A. Construction heuristics</h3>
 <table>
 <thead><tr><th>Heuristic</th><th>Idea</th><th>Literature</th><th>In the Solver</th></tr></thead>
@@ -135,9 +154,13 @@
 <div class="animrow">
 <div><h4>Savings (Clarke–Wright), step by step</h4><div data-anim="savings"></div></div>
 <div><h4>Sweep, step by step</h4><div data-anim="sweep"></div></div>
+<div><h4>Multi-terminal sweep (two depots), step by step</h4><div data-anim="mtsweep"></div></div>
+<div><h4>Nearest neighbour, step by step</h4><div data-anim="nn"></div></div>
+<div><h4>Cheapest insertion, step by step</h4><div data-anim="cheapest"></div></div>
 </div>
-<p class="small">Both animations replay the construction code of the browser solver on a 12-customer toy instance (single depot, Q = 60). Customer labels show <i>number (demand)</i>.</p>
-
+<p class="small">Savings, sweep and nearest neighbour use a 12-customer toy instance (single depot, Q = 60) and replay the construction code of the browser solver; the multi-terminal sweep uses a 16-customer, two-depot instance (Q = 60 per vehicle) and the same sweep code. Cheapest insertion is not a construction option of the Solver: its animation is an illustration on the same 12-customer instance, written for this page (<code>assets/construct-trace.js</code>). Customer labels show <i>number (demand)</i>.</p>
+</div>
+<div class="subtab">
 <h3>B. Local search and neighbourhood tools</h3>
 <table>
 <thead><tr><th>Tool</th><th>Idea</th><th>Literature</th><th>In the Solver</th></tr></thead>
@@ -148,7 +171,8 @@
 <tr><td>SWAP*</td><td>Swap two customers of different routes, each inserted at its <em>best</em> position in the other route rather than in place.</td><td>Vidal [<a href="#r31">31</a>]</td><td>yes</td></tr>
 <tr><td>Granular neighbourhoods</td><td>Only examine pairs of customers that are among each other's <i>k</i> nearest neighbours.</td><td>Toth &amp; Vigo [<a href="#r25">25</a>]</td><td>yes</td></tr>
 </tbody></table>
-
+</div>
+<div class="subtab">
 <h3>C. Metaheuristics and state-of-the-art solvers</h3>
 <table>
 <thead><tr><th>Method</th><th>Idea in one line</th><th>Literature</th><th>In the Solver</th></tr></thead>
@@ -167,7 +191,8 @@
 <div data-anim="rr"></div>
 <p class="small">This runs the same SISR-style search as the Solver tab, one iteration at a time, on a 32-customer toy instance. Ring colours: red = removed customers; after recreation green = candidate accepted, red = rejected. In <b>fast</b> and <b>turbo</b> speed the intermediate frames are skipped.</p>
 <div class="note"><b>Scope of the Solver.</b> Its engine is a teaching-grade JavaScript implementation that runs in your browser. It does not aim to reproduce published results and is much less engineered than the solvers above. Eleven methods come in two variants: a compact teaching variant and the upgraded variant of the accompanying study (suffix -f, “upgraded” in the catalogue), which follows the published routing versions more closely (see <a href="#compact-upgraded">compact and upgraded variants</a>). Each method runs with the parameter set it had in that study: the methods marked “tuned with irace” in the catalogue use parameters tuned with irace [<a href="#ref-lopezibanez2016">López-Ibáñez et al. 2016</a>]; the tuning was done on a C++ implementation of the same methods with 28 training instances at a budget proportional to the instance size. The other methods use the parameter values of the cited papers (for SISR-style ruin and recreate and large neighbourhood search the tuned values were not better on test instances, so the study kept the published values); multi-start local search and the random-search control have no parameters. The catalogue below gives the values. Its value is transparency: every solution it reports is re-checked for feasibility, and its methods are tested for feasibility, determinism and for never going below proven optima or published best-known values.</div>
-
+</div>
+<div class="subtab">
 <h3>D. Exact methods (for reference)</h3>
 <p>Set partitioning [<a href="#r3">3</a>] with branch-cut-and-price [<a href="#r16">16</a>]; generic exact solver [<a href="#r17">17</a>]. A subset dynamic programme (Held–Karp per route, combined over customer subsets and depots; n ≤ 14) was used in this project to verify the heuristics on tiny instances; it is not competitive and is not part of the Solver.</p>
 
@@ -188,7 +213,8 @@
 <li id="ex5">[E4] Letchford, A.N., Salazar-González, J.-J. (2006). Projection results for vehicle routing. <i>Mathematical Programming</i> 105(2–3):251–274. <a href="https://doi.org/10.1007/s10107-005-0652-x">10.1007/s10107-005-0652-x</a></li>
 <li id="ex6">[E5] Huangfu, Q., Hall, J.A.J. (2018). Parallelizing the dual revised simplex method. <i>Mathematical Programming Computation</i> 10(1):119–142. <a href="https://doi.org/10.1007/s12532-017-0130-5">10.1007/s12532-017-0130-5</a>. Software: HiGHS (<a href="https://highs.dev">highs.dev</a>, MIT licence), WebAssembly build highs-js (<a href="https://github.com/lovasoa/highs-js">github.com/lovasoa/highs-js</a>, MIT licence).</li>
 </ul>
-
+</div>
+<div class="subtab">
 <h3 id="methods">E. The 31 search methods of the Solver</h3>
 <p>The Solver tab offers the methods below on every instance, and its <b>compare several methods</b> option runs a chosen set of them on the same instance with the same seeds. All of them share the instance model, the feasibility rules and, where they use local search, the operators of section 5, so differences between methods come from the search strategy and not from the plumbing. Each method is written from the cited literature in a compact, route-level form. They are <em>teaching-grade re-implementations</em>, not reproductions of the published codes. The <em>Parameters</em> column gives the values a run uses; “tuned with irace” marks the fourteen methods whose values come from automatic configuration, the others use the values of the cited papers.</p>
 <p>"One step" is the unit counted as one iteration in the convergence plot. Because a step of a population method (one child) and a step of a trajectory method (one random move) cost very different amounts of time, iteration counts are comparable within a method but not across methods. The compare option therefore gives every method the same <em>compute time</em>: a short timing probe converts the time budget into an iteration budget for each method, which also fixes the cooling or adaptation schedules of the methods that depend on the number of iterations (simulated annealing, ALNS, SISR-style search). The calibration is approximate, particularly when several browser workers share a few CPU cores.</p>
@@ -197,13 +223,18 @@
 <p>Eleven methods appear twice in the Solver. The <b>compact</b> variant (for example <code>ils</code>) is a short implementation of the core idea of the method, written to be read alongside the cited paper. The <b>upgraded</b> variant (the same id with the suffix <code>-f</code>, for example <code>ils-f</code>) adds the components of the published routing versions, such as restarts, adaptive penalties, richer neighbourhoods or local search inside population methods; its description in the catalogue lists what it adds. The accompanying study compares 19 methods: the 11 upgraded variants and the 8 methods that have one variant only (<code>sisr</code>, <code>ta</code>, <code>rtr</code>, <code>grasp</code>, <code>msls</code>, <code>lns</code>, <code>aco</code>, <code>pso</code>); the catalogue marks them “study”. Use the compact variant to see how the basic scheme behaves, the upgraded one to reproduce the setting of the study, and the compare option to see what the additions buy on an instance at equal compute time.</p>
 <div id="pairs-table"><noscript>The table is generated from the Solver's method definitions and needs JavaScript.</noscript></div>
 <div class="note"><b>Reading the table.</b> All methods run in the browser Solver. The random-key family (BRKGA, PSO, DE) searches the unit hypercube and decodes keys into giant tours with the optimal split of Prins [<a href="#ref-prins2004">Prins 2004</a>]. <b>Random-key random search</b> is not a published method: it is the control baseline of that family, and any random-key method that does not beat it is not using its population. GRASP builds its starts with a randomised nearest-neighbour construction (section 4.A, restricted candidate list); multi-start local search decodes random priority keys with the optimal split.</div>
+</div>
+</section>
 
 <!-- ============================================================ 5 -->
+<section class="topic" data-topic="ops">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="ops">5. Local-search operators</h2>
 <p>All operators are applied inside one <em>descent loop</em>: take a customer <i>u</i> from a queue of "dirty" customers; for each of its <i>k</i> nearest neighbours <i>v</i> (granular neighbourhood [<a href="#r25">25</a>]) evaluate every move variant that involves <i>u</i> and <i>v</i>; apply the best improving one; put the customers of the touched routes back in the queue; stop when the queue is empty. Fleet limits are penalised, not forbidden.</p>
 <p><b>O(1) evaluation.</b> Efficient implementations keep, for every route, prefix sums of demand, service time and edge cost. A candidate route is then a concatenation of at most a few <em>pieces</em> "route r, positions i..j, optionally reversed", whose cost, load and duration are obtained from the prefix sums without touching the nodes (the idea used by [<a href="#r22">22</a>] for edge exchanges). The Solver rebuilds the two affected routes instead (O(route length)), which is slower but simpler to verify.</p>
 <p>Diagrams: <span style="color:var(--c1-text)">blue</span> = route 1, <span style="color:var(--c2-text)">red-orange</span> = route 2, gold dots = customers, black squares = depots, ringed customers are the ones whose edges change. Press <b>▶ Play</b> (or drag the slider): the edges the move removes turn <span style="color:var(--bad)">dashed red</span> and fade out, then the edges it adds are drawn in <span style="color:var(--ok)">green</span> and take the colour of their route. The "after" routes are written out from each operator's definition; the operators themselves are verified in the test suite.</p>
 
+<div class="subtab">
 <h3>5.1 Customer moves</h3>
 <div class="cards">
 <div class="card"><h4>Relocate <span class="tag sd">SD + MD</span></h4>
@@ -222,7 +253,8 @@
 <p>Reverse a sub-sequence of one route, replacing two edges by two others. Capacity is unaffected; with a duration limit it is re-checked.</p>
 <div class="fig" data-fig="twoopt"></div></div>
 </div>
-
+</div>
+<div class="subtab">
 <h3>5.2 Route-pair moves</h3>
 <div class="cards">
 <div class="card"><h4>2-opt* (tail exchange) <span class="tag sd">SD + MD</span></h4>
@@ -235,7 +267,8 @@
 <p>Swap <i>u</i> ∈ A and <i>v</i> ∈ B, but insert each at its cheapest position in the other route (found from the three best insertion positions kept per customer and route), not necessarily where the other customer was. Evaluated for pairs of routes whose customers are close to each other.</p>
 <div class="fig" data-fig="swapstar"></div><p class="meta">[<a href="#r31">31</a>] · in the Solver (preset Full).</p></div>
 </div>
-
+</div>
+<div class="subtab">
 <h3>5.3 Depot moves (multi-depot only)</h3>
 <div class="cards">
 <div class="card"><h4>Relocate across depots <span class="tag md">MD</span></h4>
@@ -251,10 +284,12 @@
 <p>Move a customer into a fresh route started at one of its two nearest depots that still has an unused vehicle. This lets the search use idle fleet capacity in a depot that currently has few routes.</p>
 <div class="fig" data-fig="newroute"></div><p class="meta">Part of <code>relocate</code>.</p></div>
 </div>
-
+</div>
+<div class="subtab">
 <h3>5.4 Operator sets (presets)</h3>
 <p>The local search can be run with any subset of the operators. The Solver (Expert mode) offers <em>basic</em> (relocate, swap, 2-opt, 2-opt*), <em>standard</em> (adds Or-opt) and <em>full</em> (adds the depot moves), plus a custom selection.</p>
-
+</div>
+<div class="subtab">
 <h3>5.5 Origin of the operators</h3>
 <table>
 <thead><tr><th>Operator</th><th>Reference used here</th></tr></thead>
@@ -267,8 +302,12 @@
 <tr><td>route re-homing, depot swap</td><td>Introduced for this project to isolate the depot-level degrees of freedom; no literature claim</td></tr>
 </tbody></table>
 <p class="small">We did not systematically compare the neighbourhood sets of all cited metaheuristics, so no paper-by-operator matrix is claimed; consult each paper for its exact neighbourhoods.</p>
+</div>
+</section>
 
 <!-- ============================================================ 6 -->
+<section class="topic" data-topic="bench">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="bench">6. Benchmark datasets</h2>
 <table>
 <thead><tr><th>Set</th><th>Problem</th><th>Content</th><th>Where</th></tr></thead>
@@ -283,8 +322,11 @@
 <p>The Solver tab offers the 100 instances of the X set, CMT1–CMT14, Golden_1–Golden_20 and the Cordeau instances p01–p23 and pr01–pr10 as examples. Unmodified copies of these files are bundled with the site so that it does not depend on other hosts; they come from the public repositories HGS-CVRP (MIT) and STOM-Group/MDVRP-Instances (GPL-2.0) and keep their original licences (<a href="data/SOURCES.txt">sources and credits</a>). You can also upload your own table (CSV with the columns <code>x</code>, <code>y</code>, <code>demand</code>, or <code>lat</code>, <code>lon</code>, <code>demand</code> for great-circle distances), optionally with a symmetric distance matrix of your own, or a CVRPLIB <code>.vrp</code> file (coordinates or an explicit matrix) or a Cordeau-format file.</p>
 <p>In Expert mode the Solver also accepts a search method of your own: a short JavaScript function that receives a feasible start solution and performs one iteration per call (<a href="data/custom-method-template.js">template with the interface and a working example</a>). It runs under the same compute-time budget as the built-in methods, so the comparison table and the convergence chart place it next to them. The Solver checks every solution that the method reports and keeps only feasible ones; the code runs in your browser, in a separate worker without network access.</p>
 <div class="note"><b>Best-known values.</b> They are maintained by the benchmark owners (CVRPLib for the X set, NEO for the Cordeau instances); look them up there or in the original papers. The Solver shows a reference value only where we could check it against a published table (X-n101-k25 and X-n153-k22 in [<a href="#r31">31</a>]; X-n261-k13 is listed as proven optimal on CVRPLib), and marks everything else as unverified. No gaps are claimed for the MDVRP instances.</div>
+</section>
 
 <!-- ============================================================ 7 -->
+<section class="topic" data-topic="open">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="open">7. Open code, open data and further research</h2>
 <h3>Open source solvers worth reading</h3>
 <ul>
@@ -307,8 +349,11 @@
 <li><b>Depot-level operators.</b> Route re-homing and depot swap only act on routes whose depot is not the best one for them, and relocation across depots already re-assigns single customers (section 5.3), so it is an open question when they matter in practice. Instances with depot-dependent capacities or very uneven fleets, and perturbation-based searches, are the places to check whether they ever matter.</li>
 <li><b>Extending the model.</b> Time windows (MDVRPTW), periodic visits (MDPVRP) and heterogeneous fleets require resource-extension style feasibility checks.</li>
 </ul>
+</section>
 
 <!-- ============================================================ 8 -->
+<section class="topic" data-topic="refs">
+<button type="button" class="topic-close secondary" aria-label="Close this topic">✕ Close</button>
 <h2 id="refs">8. References</h2>
 <h3>8.1 Models, operators, benchmarks and solvers</h3>
 <div class="refs"><ol>
@@ -388,16 +433,20 @@
 </ol></div>
 <p class="small">Web resources: CVRPLib (galgos.inf.puc-rio.br/cvrplib), including the BKS Challenge page; arXiv:2601.11467 (the XL instances); NEO VRP pages (neo.lcc.uma.es/vrp); STOM-Group/MDVRP-Instances; SINTEF TOP. Citation details were checked against Crossref (DOIs) or the publisher / index pages; for Shaw (1998) and Teoh et al. (2015) we could not confirm a DOI and give none; the cited statements are paraphrased from the abstracts, README files and results tables we could read, not from every full text.</p>
 </div>
+</section>
+
 </main>
-<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.5.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
+<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.6.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
 <script src="assets/viz.js"></script>
 <script src="assets/figures.js"></script>
+<script src="assets/construct-trace.js"></script>
 <script src="assets/anim.js"></script>
 <script src="assets/explorers.js"></script>
 <script src="assets/catalogue.js"></script>
 <script src="assets/ui.js"></script>
+<script src="assets/learn-cards.js"></script>
 <script src="assets/pwa.js"></script>
 </body>
 </html>
