@@ -6,7 +6,7 @@
 
 [![Solver screenshot](docs/assets/preview.png)](https://michelecedolin.github.io/VRP-Learn/)
 
-VRP-Learn is a free web application for the capacitated vehicle routing problem with one depot (CVRP) or several depots (MDVRP): a fleet of vehicles starts and ends at the depots, every customer is visited once, and no vehicle exceeds its capacity. Nothing is installed and nothing is uploaded; all computation happens on your device.
+VRP-Learn is a free web application for the capacitated vehicle routing problem with one depot (CVRP) or several depots (MDVRP): a fleet of vehicles starts and ends at the depots, every customer is visited once, and no vehicle exceeds its capacity. Nothing needs to be installed and nothing is uploaded; all computation happens on your device.
 
 ## How to use it
 
@@ -40,6 +40,11 @@ Customer 2,35,90,7
 
 CVRPLIB `.vrp` files and Cordeau MDVRP files are accepted too.
 
+## Install it or use it offline
+
+* **Install app.** In Chrome or Edge (Windows, macOS, Linux, ChromeOS, Android) the top bar of the site shows **Install app**; on iPhone and iPad use *Share → Add to Home Screen*. The installed app opens in its own window. On the first visit the whole site, including the solver workers, the HiGHS WebAssembly module and all bundled instances (about 7 MB), is saved on the device, so both the installed app and the web page work without an internet connection. Updates are downloaded in the background; a notice offers to reload when a new version is ready.
+* **Download offline.** For computers where apps cannot be installed, [`VRP-Learn-offline.zip`](https://github.com/MicheleCedolin/VRP-Learn/releases/latest/download/VRP-Learn-offline.zip) (attached to every release) contains the whole site and start files. Unzip it and double-click `start-windows.bat` (Python if present, otherwise the PowerShell built into Windows), `start-mac.command` or `start-linux.sh`; the browser opens at `http://localhost:8765/`. Opening `index.html` directly from disk does not work, because browsers do not allow the solver's background workers on `file://` pages.
+
 ## What is in the Learn guide
 
 The mathematical models (CVRP and MDVRP), the family of variants, what changes with several depots, construction heuristics, local-search operators with animations, a catalogue of the 31 search methods with their sources, benchmark data sets, open-source solvers, and open research directions. Every citation is listed with its DOI where one could be confirmed ([`references.bib`](references.bib)).
@@ -54,9 +59,12 @@ The solver is an educational implementation. It is written from the cited papers
 docs/      the website (GitHub Pages): index.html (Solver), learn.html (Learn), assets/, data/ (bundled examples)
            assets/exact.js, exact-worker.js, exact-ui.js: exact solver (models, model and solution files, HiGHS worker, card)
            assets/highs/: HiGHS WebAssembly build (highs-js 1.16.0, MIT licence)
+           sw.js, manifest.webmanifest, assets/pwa.js, assets/icons/: installable offline app (service worker, install button)
 tests/     Node tests of the solver engine, the CSV reader, the bundled examples, the reference list and the exact solver
 scripts/   catalogue_site.mjs  (data/catalogue.tsv -> docs/assets/instances.js)
            render_math.mjs     (TeX source of the models -> typeset formulas in docs/learn.html)
+           build_sw.mjs        (precache list and content hash of docs/sw.js; run `npm run sw` after changing docs/)
+           make_offline_zip.sh, offline/  (VRP-Learn-offline.zip: the site, start files and README; built for each release)
 data/      catalogue.tsv  (examples, their sources and best-known values)
 ```
 
