@@ -12,6 +12,6 @@
     "zip": "scripts/make_offline_zip.sh"
   },
   "devDependencies": {
-    "katex": "^0.16.47"
+    "katex": "^0.19.1"
   }
 }
