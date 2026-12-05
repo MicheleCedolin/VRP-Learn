@@ -15,11 +15,12 @@
  */
 'use strict';
 // @@PRECACHE-BEGIN
-const VERSION = '1.5.0';
-const BUILD = '9b9f9f80fa1a';
+const VERSION = '1.6.0';
+const BUILD = '361fa2fafc22';
 const FILES = [
   "assets/anim.js",
   "assets/catalogue.js",
+  "assets/construct-trace.js",
   "assets/exact-ui.js",
   "assets/exact-worker.js",
   "assets/exact.js",
@@ -56,6 +57,7 @@ const FILES = [
   "assets/katex/fonts/KaTeX_Size4-Regular.woff2",
   "assets/katex/fonts/KaTeX_Typewriter-Regular.woff2",
   "assets/katex/katex.min.css",
+  "assets/learn-cards.js",
   "assets/methods.js",
   "assets/preview.png",
   "assets/pwa.js",

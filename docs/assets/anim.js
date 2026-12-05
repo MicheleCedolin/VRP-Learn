@@ -2,6 +2,9 @@
  * instances; they illustrate how the algorithms work and are not benchmark results.
  *   [data-anim=savings]  Clarke-Wright savings, replayed from VRP.savings(I, trace)
  *   [data-anim=sweep]    sweep construction, replayed from VRP.sweep(I, trace)
+ *   [data-anim=mtsweep]  multi-terminal sweep (2 depots), replayed from VRP.sweep(I, trace) on a two-depot instance
+ *   [data-anim=nn]       nearest neighbour, replayed from VRPTrace.nn (same routes as VRP.nearestNeighbour)
+ *   [data-anim=cheapest] cheapest insertion, replayed from VRPTrace.cheapest (illustration only; not a Solver option)
  *   [data-anim=rr]       ruin & recreate + simulated annealing, stepped live with VRP.createSearch(..., {trace:true}) */
 (function () {
   'use strict';
@@ -104,6 +107,132 @@
     Z.player(root, { n: ev.length, W, H, ms: 700, alt: 'Sweep construction on a 12-customer toy instance', label: 'Sweep step', frame });
   }
 
+  /* ---------------------------------------------------------------- multi-terminal sweep */
+  function mtSweepDemo(root) {
+    const I = V.generate(16, 2, 3, { grid: 100, capacity: 60 }), Q = I.Q[0], g = geom(I);
+    const tr = {}; V.sweep(I, tr);
+    const ev = tr.events, start = tr.start, R = 45;
+    const nm = c => String(c + 1), dname = d => 'D' + (d + 1), DP = d => g.P[I.n + d];
+    const home = []; for (let c = 0; c < I.n; c++) home.push(V.internals.nearestDepot(I, c));
+    const tint = d => d === 0 ? 'var(--c7)' : 'var(--c4)';
+    function frame(k) {
+      let s = '';
+      if (k >= 1) for (let c = 0; c < I.n; c++) if (k === 1) s += Z.seg(g.P[c], DP(home[c]), 'stroke:' + tint(home[c]) + ';stroke-width:1.2;stroke-dasharray:3 3;opacity:.8');
+      const groups = [];                                      // [{d, nodes}]
+      for (let q = 0; q < k - 1; q++) { if (ev[q].newRoute) groups.push({ d: ev[q].d, nodes: [] }); groups[groups.length - 1].nodes.push(ev[q].c); }
+      const e = k >= 2 ? ev[k - 2] : null;
+      if (e) {
+        const theta = start + e.ang, dp = I.n + e.d;
+        const tip = [g.f.X(I.x[dp] + R * Math.cos(theta)), g.f.Y(I.y[dp] + R * Math.sin(theta))];
+        s += Z.seg(DP(e.d), tip, 'stroke:var(--accent);stroke-width:1.6;stroke-dasharray:6 4');
+      }
+      const swept = new Map();
+      groups.forEach((r, q) => {
+        r.nodes.forEach(c => swept.set(c, q));
+        const open = q === groups.length - 1 && k - 1 < ev.length && e && e.d === r.d;
+        s += Z.poly([DP(r.d)].concat(r.nodes.map(c => g.P[c]), open ? [] : [DP(r.d)]), 'stroke:' + Z.col(q) + ';stroke-width:2.2');
+        if (open) s += Z.seg(g.P[r.nodes[r.nodes.length - 1]], DP(r.d), 'stroke:' + Z.col(q) + ';stroke-width:1.2;stroke-dasharray:3 4;opacity:.7');
+      });
+      for (let c = 0; c < I.n; c++) {
+        const q = swept.get(c);
+        s += Z.dot(g.P[c], 5.5, q === undefined ? 'var(--panel)' : Z.col(q)) + Z.label(g.P[c], nm(c) + ' (' + I.dem[c] + ')', 7, -7, 'fill:var(--ink)');
+        if (k >= 1 && q === undefined) s += Z.ring(g.P[c], 7.5, tint(home[c]), 1.4);
+      }
+      if (e) s += Z.ring(g.P[e.c], 10, 'var(--accent)');
+      for (let d = 0; d < I.t; d++) s += Z.depotMark(DP(d), 6, dname(d));
+      const deg = a => Math.round(a * 180 / Math.PI);
+      let cap;
+      if (k === 0) cap = 'Start: two depots (D1, D2), 16 customers, capacity Q = ' + Q + ' per vehicle. Numbers show customer (demand). The method works in two phases: assign, then sweep.';
+      else if (k === 1) cap = 'Phase 1, assignment: every customer is given to its nearest depot (dashed lines; ring colour = depot). D1 serves ' + home.filter(d => d === 0).length + ' customers and D2 serves ' + home.filter(d => d === 1).length + '. From now on each depot is a separate single-depot problem.';
+      else {
+        const last = groups[groups.length - 1], prev = groups.length > 1 ? groups[groups.length - 2] : null;
+        const first = k === 2 || ev[k - 3].d !== e.d;
+        cap = 'Phase 2, sweep around ' + dname(e.d) + ': customer ' + nm(e.c) + ' at ' + deg(e.ang) + '° from the start ray. ' + (e.newRoute
+          ? (first ? 'First route of ' + dname(e.d) + ' opened.' : 'Adding it would exceed Q (load ' + (prev ? load(I, prev.nodes) : 0) + ' + ' + I.dem[e.c] + ' > ' + Q + '), so that route is closed and a new one is opened.')
+          : 'Added to the current route (load ' + load(I, last.nodes) + ' ≤ ' + Q + ').');
+      }
+      const done = k === ev.length + 1;
+      const tot = groups.reduce((a, r) => a + V.rCost(I, r.d, r.nodes), 0);
+      return { svg: s, cap, stat: groups.length + ' route' + (groups.length === 1 ? '' : 's') + (done ? ' · total distance ' + tot.toFixed(1) + ' · both depots swept; the solver tries 12 start angles and keeps the cheapest result (shown)' : '') };
+    }
+    Z.player(root, { n: ev.length + 1, W, H, ms: 750, alt: 'Multi-terminal sweep on a two-depot, 16-customer toy instance', label: 'Multi-terminal sweep step', frame });
+  }
+
+  /* ---------------------------------------------------------------- nearest neighbour */
+  function nnDemo(root) {
+    const T = window.VRPTrace; if (!T) return;
+    const I = V.generate(12, 1, 7, { grid: 100, capacity: 60 }), Q = I.Q[0], g = geom(I), dep = g.P[I.n];
+    const ev = T.nn(I).events, nm = c => String(c + 1);
+    function frame(k) {
+      const groups = [];
+      for (let q = 0; q < k; q++) { if (ev[q].newRoute) groups.push([]); groups[groups.length - 1].push(ev[q].c); }
+      const seen = new Map(); groups.forEach((r, q) => r.forEach(c => seen.set(c, q)));
+      const e = k ? ev[k - 1] : null;
+      let s = '';
+      groups.forEach((r, q) => {
+        const open = q === groups.length - 1 && k < ev.length && !(ev[k] && ev[k].newRoute);
+        s += Z.poly([dep].concat(r.map(c => g.P[c]), open ? [] : [dep]), 'stroke:' + Z.col(q) + ';stroke-width:2.2');
+      });
+      if (e) {
+        e.skipped.forEach(c => { s += Z.seg(e.from === I.n ? dep : g.P[e.from], g.P[c], 'stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 4;opacity:.8'); });
+        s += Z.seg(e.from === I.n ? dep : g.P[e.from], g.P[e.c], 'stroke:var(--ok);stroke-width:4;opacity:.5');
+      }
+      for (let c = 0; c < I.n; c++) {
+        const q = seen.get(c);
+        s += Z.dot(g.P[c], 5.5, q === undefined ? 'var(--panel)' : Z.col(q)) + Z.label(g.P[c], nm(c) + ' (' + I.dem[c] + ')', 7, -7, 'fill:var(--ink)');
+      }
+      if (e) { s += Z.ring(g.P[e.c], 9, 'var(--ok)'); e.skipped.forEach(c => { s += Z.ring(g.P[c], 9, 'var(--bad)'); }); }
+      s += Z.depotMark(dep, 6, 'depot');
+      let cap;
+      if (!e) cap = 'Start: one vehicle leaves the depot with capacity Q = ' + Q + '. Numbers show customer (demand). At every step it drives to the closest customer that still fits.';
+      else {
+        const last = groups[groups.length - 1], where = e.from === I.n ? 'the depot' : 'customer ' + nm(e.from);
+        cap = (e.newRoute ? (k === 1 ? 'Route 1 starts' : 'No remaining customer fits the previous vehicle, so it returns to the depot. Route ' + groups.length + ' starts') + ': from the depot'
+          : 'From ' + where) + ' the nearest feasible customer is ' + nm(e.c) + ' (distance ' + e.dist.toFixed(1) + '); load now ' + load(I, last) + ' / ' + Q + '.' +
+          (e.skipped.length ? ' Closer customer' + (e.skipped.length > 1 ? 's ' : ' ') + e.skipped.map(nm).join(', ') + (e.skipped.length > 1 ? ' do' : ' does') + ' not fit (red).' : '');
+      }
+      const done = k === ev.length, tot = groups.reduce((a, r) => a + V.rCost(I, 0, r), 0);
+      return { svg: s, cap, stat: groups.length + ' route' + (groups.length === 1 ? '' : 's') + ' · distance so far ' + tot.toFixed(1) + (done ? ' · all customers served; greedy choices leave long return legs' : '') };
+    }
+    Z.player(root, { n: ev.length, W, H, ms: 800, alt: 'Nearest neighbour construction on a 12-customer toy instance', label: 'Nearest neighbour step', frame });
+  }
+
+  /* ---------------------------------------------------------------- cheapest insertion */
+  function cheapestDemo(root) {
+    const T = window.VRPTrace; if (!T) return;
+    const I = V.generate(12, 1, 7, { grid: 100, capacity: 60 }), Q = I.Q[0], g = geom(I), dep = g.P[I.n];
+    const ev = T.cheapest(I).events, nm = c => String(c + 1), P = v => (v >= I.n ? dep : g.P[v]);
+    function frame(k) {
+      const rs = [];
+      for (let q = 0; q < k; q++) { const e = ev[q]; if (e.newRoute) rs.push([]); rs[e.route].splice(e.pos, 0, e.c); }
+      const inr = new Map(); rs.forEach((r, q) => r.forEach(c => inr.set(c, q)));
+      const e = k ? ev[k - 1] : null;
+      let s = '';
+      rs.forEach((r, q) => { s += Z.poly([dep].concat(r.map(c => g.P[c]), [dep]), 'stroke:' + Z.col(q) + ';stroke-width:2.2'); });
+      if (e && !e.newRoute) {
+        s += Z.seg(P(e.prev), P(e.next), 'stroke:var(--bad);stroke-width:2;stroke-dasharray:5 4;opacity:.9');
+        s += Z.seg(P(e.prev), g.P[e.c], 'stroke:var(--ok);stroke-width:4;opacity:.5') + Z.seg(g.P[e.c], P(e.next), 'stroke:var(--ok);stroke-width:4;opacity:.5');
+      }
+      for (let c = 0; c < I.n; c++) {
+        const q = inr.get(c);
+        s += Z.dot(g.P[c], 5.5, q === undefined ? 'var(--panel)' : Z.col(q)) + Z.label(g.P[c], nm(c) + ' (' + I.dem[c] + ')', 7, -7, 'fill:var(--ink)');
+      }
+      if (e) s += Z.ring(g.P[e.c], 9, e.newRoute ? 'var(--accent)' : 'var(--ok)');
+      s += Z.depotMark(dep, 6, 'depot');
+      let cap;
+      if (!e) cap = 'Start: no routes yet, capacity Q = ' + Q + '. At every step the algorithm checks every unrouted customer at every position of every route and makes the single insertion that adds the least distance.';
+      else if (e.newRoute) cap = (k === 1 ? 'There is no route yet' : 'No unrouted customer fits into any open route') + ', so a new route is opened with the customer farthest from the depot: ' + nm(e.c) + ' (round trip ' + e.delta.toFixed(1) + ').';
+      else {
+        const a = e.prev >= I.n ? 'depot' : nm(e.prev), b = e.next >= I.n ? 'depot' : nm(e.next);
+        cap = 'Cheapest insertion: customer ' + nm(e.c) + ' between ' + a + ' and ' + b + ' of route ' + (e.route + 1) + '. Extra distance c(' + a + ',' + nm(e.c) + ') + c(' + nm(e.c) + ',' + b + ') − c(' + a + ',' + b + ') = ' + e.delta.toFixed(1) +
+          '; load ' + load(I, rs[e.route]) + ' ≤ ' + Q + '. The red dashed edge is replaced by the two green ones.';
+      }
+      const done = k === ev.length, tot = rs.reduce((a, r) => a + V.rCost(I, 0, r), 0);
+      return { svg: s, cap, stat: rs.length + ' route' + (rs.length === 1 ? '' : 's') + ' · ' + inr.size + ' / ' + I.n + ' customers routed · distance ' + tot.toFixed(1) + (done ? ' · finished' : '') };
+    }
+    Z.player(root, { n: ev.length, W, H, ms: 850, alt: 'Cheapest insertion construction on a 12-customer toy instance', label: 'Cheapest insertion step', frame });
+  }
+
   /* ---------------------------------------------------------------- live ruin & recreate */
   function rrDemo(root) {
     const I = V.generate(32, 1, 5, { grid: 100, routeSize: 6 }), g = geom(I, 18), dep = g.P[I.n];
@@ -184,6 +313,7 @@
 
   document.querySelectorAll('[data-anim]').forEach(el => {
     const t = el.dataset.anim;
-    if (t === 'savings') savingsDemo(el); else if (t === 'sweep') sweepDemo(el); else if (t === 'rr') rrDemo(el);
+    if (t === 'savings') savingsDemo(el); else if (t === 'sweep') sweepDemo(el); else if (t === 'mtsweep') mtSweepDemo(el);
+    else if (t === 'nn') nnDemo(el); else if (t === 'cheapest') cheapestDemo(el); else if (t === 'rr') rrDemo(el);
   });
 })();
