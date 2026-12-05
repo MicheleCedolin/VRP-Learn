@@ -5,9 +5,11 @@
   "description": "Browser solver and learning guide for the vehicle routing problem (CVRP / MDVRP)",
   "license": "MIT",
   "scripts": {
-    "test": "node tests/js_unit.cjs && node tests/js_methods.cjs && node tests/site_data.cjs && node tests/custom_method.cjs && node tests/learn_refs.cjs && node tests/exact.cjs",
+    "test": "node tests/js_unit.cjs && node tests/js_methods.cjs && node tests/site_data.cjs && node tests/custom_method.cjs && node tests/learn_refs.cjs && node tests/exact.cjs && node tests/pwa.cjs",
     "catalogue": "node scripts/catalogue_site.mjs",
-    "math": "node scripts/render_math.mjs"
+    "math": "node scripts/render_math.mjs",
+    "sw": "node scripts/build_sw.mjs",
+    "zip": "scripts/make_offline_zip.sh"
   },
   "devDependencies": {
     "katex": "^0.16.47"
