@@ -37,22 +37,31 @@
     </ol>
     <p class="small">Switch to <b>Expert</b> to choose among 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), compare them at equal compute time, and set seeds, iterations and local-search operators. The <a href="learn.html">Learn</a> tab explains the models and methods.</p>
   </details>
-  <div class="modebar"><span class="seg" id="modeSeg" role="tablist" aria-label="Interface mode"><button type="button" class="on" data-mode="simple" role="tab">Simple</button><button type="button" data-mode="expert" role="tab">Expert</button></span></div>
+  <div class="modebar"><span class="seg" id="modeSeg" role="group" aria-label="Interface mode"><button type="button" class="on" data-mode="simple" aria-pressed="true">Simple</button><button type="button" data-mode="expert" aria-pressed="false">Expert</button></span></div>
 
   <div class="app">
     <div class="controls">
       <div class="panel">
         <h2>1 · Instance</h2>
-        <div class="seg" role="tablist" aria-label="Instance source">
-          <button type="button" class="on" data-src="bench" role="tab">Example</button>
-          <button type="button" data-src="random" role="tab">Random</button>
-          <button type="button" data-src="file" role="tab">Upload</button>
+        <div class="seg" role="group" aria-label="Instance source">
+          <button type="button" class="on" data-src="bench" aria-pressed="true">Example</button>
+          <button type="button" data-src="random" aria-pressed="false">Random</button>
+          <button type="button" data-src="file" aria-pressed="false">Upload</button>
         </div>
         <p class="loadmsg" id="loadMsg" role="alert" hidden></p>
         <div id="boxBench">
-          <label for="bench">Example (benchmark instance)</label>
-          <select id="bench"></select>
-          <p class="small">Public benchmark instances bundled with this site (<a href="data/SOURCES.txt">sources and credits</a>). X, CMT and Golden are single-depot; p and pr have several depots. CMT and Golden use unrounded distances, and some of them limit the route duration. Instances with more than about 500 customers are slow in the browser.</p>
+          <select id="bench" hidden aria-hidden="true" tabindex="-1"></select>
+          <p class="small" id="setHint">Choose a benchmark set, then an instance in its table; the instance loads at once.</p>
+          <div class="setcards" id="setCards" role="group" aria-label="Benchmark sets"></div>
+          <div class="settable" id="setTable" hidden>
+            <div class="setbar"><b id="setTitle"></b>
+              <label class="sr" for="setFilter">Filter instances by name</label><input id="setFilter" type="search" placeholder="filter, e.g. k25" autocomplete="off">
+            </div>
+            <div class="seg small wrap" id="sizeSeg" aria-label="Number of customers" hidden></div>
+            <div class="tablewrap instwrap"><table id="instTable"><thead><tr><th scope="col" data-sort="name" aria-sort="ascending"><button type="button" class="thbtn">instance</button></th><th scope="col" class="num" data-sort="n"><button type="button" class="thbtn">n</button></th><th scope="col" class="num dcol" data-sort="depots"><button type="button" class="thbtn">depots</button></th><th scope="col" class="num" data-sort="bks"><button type="button" class="thbtn">BKS</button></th></tr></thead><tbody></tbody></table></div>
+            <p class="small" id="setNote"></p>
+          </div>
+          <p class="small">Public benchmark instances bundled with this site (<a href="data/SOURCES.txt">sources and credits</a>). CMT and Golden use unrounded distances, and some of them limit the route duration (⏱). Instances with more than about 500 customers are slow in the browser.</p>
         </div>
         <div id="boxRandom" hidden>
           <div class="row">
@@ -74,6 +83,7 @@
           <p class="small adv">Also accepted: CVRPLIB <code>.vrp</code> (single depot; <code>EUC_2D</code>, or <code>EXPLICIT</code> with a full or triangular matrix; route-duration limit and service time are read) and Cordeau MDVRP files (<code>p01…</code>).</p>
         </div>
         <div class="btns"><button id="load" type="button" class="secondary">Reload instance</button></div>
+        <figure class="preview" id="previewFig" hidden><canvas id="preview" width="300" height="200" role="img" aria-label="Locations of the depots and customers of the loaded instance"></canvas><figcaption class="small" id="previewCap"></figcaption></figure>
         <dl id="info" class="info"></dl>
       </div>
 
@@ -132,10 +142,12 @@
         <label for="workers" class="adv">Parallel workers</label><input id="workers" class="adv" type="number" min="1" max="16" value="2">
         <p class="small adv">Run <i>i</i> uses seed <i>first seed + i</i>. The same settings and iteration budget reproduce the same results; the iteration budget used is shown in the table and the CSV.</p>
         <p class="small" id="est"></p>
-        <div class="btns"><button id="solve" type="button" disabled>Solve</button><button id="stop" type="button" class="secondary" disabled>Stop</button></div>
-        <progress id="prog" value="0" max="1" hidden></progress>
-        <p class="status" id="status" role="status" aria-live="polite"></p>
         <p class="small"><a href="#" id="copyLink">Copy a link to these settings</a> <span id="copyNote"></span></p>
+      </div>
+      <div class="actionbar" id="actionBar">
+        <div class="btns"><button id="solve" type="button" disabled>Solve</button><button id="stop" type="button" class="secondary" disabled>Stop</button><a class="small jump" href="#kpis" id="toResults">results ↓</a></div>
+        <progress id="prog" value="0" max="1" hidden aria-label="Finished runs"></progress>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -159,7 +171,7 @@
         <section class="card">
           <h2>Convergence <span class="small">(best cost so far)</span></h2>
           <div class="ctl">
-            <span class="seg small" id="axisSeg"><button type="button" class="on" data-axis="iter">iterations</button><button type="button" data-axis="time">time</button></span>
+            <span class="seg small" id="axisSeg" role="group" aria-label="x axis"><button type="button" class="on" data-axis="iter" aria-pressed="true">iterations</button><button type="button" data-axis="time" aria-pressed="false">time</button></span>
             <label class="chk"><input id="zoom" type="checkbox"> zoom on the converged part</label>
           </div>
           <canvas id="conv" width="900" height="520" role="img" aria-label="Convergence of the best cost for every run"></canvas>
@@ -172,12 +184,12 @@
           <p class="small" id="dispNote"></p>
         </section>
         <section class="card" id="rankCard" hidden>
-          <h2>Method ranking <span class="small">(click a row to draw that method's best run)</span></h2>
+          <h2>Method ranking <span class="small">(click a row, or press Enter on it, to draw that method's best run)</span></h2>
           <div class="tablewrap"><table id="rankTable"><thead><tr><th>#</th><th>method</th><th class="num">mean</th><th class="num">sd</th><th class="num">best</th><th class="num" title="gap of the mean to the best-known value">gap % (mean)</th><th class="num">time s</th><th class="num">iterations</th><th class="num">runs</th></tr></thead><tbody></tbody></table></div>
           <p class="small" id="rankNote"></p>
         </section>
         <section class="card" id="runsCard">
-          <h2>Runs <span class="small">(click a row to draw its routes)</span></h2>
+          <h2>Runs <span class="small">(click a row, or press Enter on it, to draw its routes)</span></h2>
           <div class="tablewrap"><table id="runTable"><thead><tr><th class="mcol">method</th><th>#</th><th>seed</th><th class="num">cost</th><th class="num">gap %</th><th class="num">routes</th><th class="num">time s</th><th class="num" title="time at which the final best solution was found">found s</th><th title="feasible?">ok</th></tr></thead><tbody></tbody></table></div>
           <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button></div>
           <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>. The runs CSV also records the instance, the time target, the starting solution, the operators, <i>k</i>, the parameter set and the app version, so a result can be traced back to its settings.</p>
@@ -212,7 +224,7 @@
   </div>
   <p class="small">The solver is an educational implementation that runs in your browser. Methods marked as tuned use parameters tuned with irace, the others the values of the cited papers (see the method catalogue in the <a href="learn.html#method-catalogue">Learn</a> tab); for large instances or benchmark-quality results use HGS-CVRP, PyVRP or FILO. Best-known values are shown only where we could check them against a published table.</p>
 </main>
-<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.3.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
+<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.4.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
 <script src="assets/instances.js"></script>
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
@@ -220,5 +232,6 @@
 <script src="assets/solver.js"></script>
 <script src="assets/exact.js"></script>
 <script src="assets/exact-ui.js"></script>
+<script src="assets/ui.js"></script>
 </body>
 </html>
