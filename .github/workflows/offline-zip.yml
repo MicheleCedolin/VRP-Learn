@@ -1,0 +1,31 @@
+name: offline zip
+# Attaches VRP-Learn-offline.zip (the site plus start files, see scripts/make_offline_zip.sh) to every published
+# release, so that https://github.com/MicheleCedolin/VRP-Learn/releases/latest/download/VRP-Learn-offline.zip
+# (the "Download offline" link of the site) always serves the newest release. Can also be run by hand for a tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the zip to (e.g. V1.5.0)
+        required: true
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: scripts/make_offline_zip.sh dist/VRP-Learn-offline.zip
+      - run: gh release upload "$TAG" dist/VRP-Learn-offline.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

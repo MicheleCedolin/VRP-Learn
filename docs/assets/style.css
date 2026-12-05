@@ -252,3 +252,14 @@ body:has(.actionbar.running) .totop { bottom: 6.5rem; }
   .mtable td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .mtable td:first-child::before { content: none; }
 }
+
+/* installable app (assets/pwa.js) */
+nav .navbtn { padding: .2rem .65rem; font-size: .9rem; align-self: center; }
+nav .navdl { font-size: .9rem; }
+.pwanote { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 50; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+  width: max-content; max-width: min(36rem, calc(100vw - 2rem)); box-sizing: border-box; padding: .6rem .8rem; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.18); font-size: .92rem; }
+.pwanote > span { flex: 1 1 12rem; }
+@media (max-width: 640px) { .pwanote { width: calc(100vw - 2rem); } }
+.pwanote button { padding: .25rem .7rem; }
+@media (display-mode: standalone) { nav .navdl { display: none; } }
