@@ -25,8 +25,8 @@
         (tw ? ' · <a href="index.html?compare=' + esc(pair(m.id)) + '">compare with ' + esc(tw) + '</a>' : '');
       html += '<tr id="m-' + esc(m.id) + '"><td><b>' + esc(m.label) + '</b><span class="mid">' + esc(m.id) + '</span>' +
         (study ? '<span class="tag study" title="one of the 19 methods of the accompanying study">study</span>' : '') +
-        '<span class="try">' + tries + '</span></td><td>' + esc(m.unit) + '</td><td>' + esc(m.desc) + '</td><td>' +
-        esc(m.params) + '</td><td>' + refs + '</td></tr>';
+        '<span class="try">' + tries + '</span></td><td data-label="One step">' + esc(m.unit) + '</td><td data-label="How it works here">' + esc(m.desc) + '</td><td data-label="Parameters">' +
+        esc(m.params) + '</td><td data-label="Literature">' + refs + '</td></tr>';
     });
     html += '</tbody></table>';
   });

@@ -22,7 +22,9 @@
   const PAIRS = [].concat(...UPG.map(id => [id.slice(0, -2), id]));
   const COMPARE_SETS = { all: () => MIDS.filter(id => id !== 'custom'), core: () => CORE, study: () => STUDY, pairs: () => PAIRS };
   const optLabel = id => (id === 'custom' ? VRP.METHODS[id].label : id + ' · ' + VRP.METHODS[id].label);
-  const MCOL = i => css('--c' + (i % 6 + 1)), MDASH = [[], [7, 3], [2, 3]];          // colour and dash style of the i-th compared method (6 colours x 3 dashes)
+  /* colour and dash of the i-th compared method: the Okabe-Ito palette (7 hues, readable with colour-vision deficiencies) and
+   * 4 dash patterns, so even the first methods differ in two ways. With more than FOCUS_N methods only the TOP_N best are coloured. */
+  const MCOL = i => css('--c' + (i % 7 + 1)), MDASH = [[], [7, 3], [2, 3], [9, 3, 2, 3]], FOCUS_N = 8, TOP_N = 5;
   const catalogue = window.VRP_INSTANCES || [];
 
   let I = null, entry = null;                       // loaded instance and its catalogue entry (for the reference value)
@@ -111,29 +113,87 @@
   describeMethod();
   $('workers').value = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 
-  /* benchmark list: grouped by set and size; the files are fetched only when an instance is loaded */
-  const groups = [
-    ['Small (Augerat et al. 1995; Christofides and Eilon 1969), 15 to 32 customers: exact solution possible', e => e.set === 'small'],
-    ['X set (Uchoa et al. 2017), 100 to 199 customers', e => e.set === 'x' && e.n < 200],
-    ['X set, 200 to 299 customers', e => e.set === 'x' && e.n >= 200 && e.n < 300],
-    ['X set, 300 to 499 customers', e => e.set === 'x' && e.n >= 300 && e.n < 500],
-    ['X set, 500 to 1000 customers (slow in the browser)', e => e.set === 'x' && e.n >= 500],
-    ['CMT (Christofides, Mingozzi and Toth 1979), 50 to 199 customers', e => e.set === 'cmt'],
-    ['Golden et al. (1998), 200 to 483 customers', e => e.set === 'golden'],
-    ['Cordeau et al. (1997), multi-depot, 48 to 360 customers', e => e.kind === 'mdvrp'],
-    ['Other', e => e.kind !== 'mdvrp' && !['x', 'cmt', 'golden', 'small'].includes(e.set)]
-  ];
-  groups.forEach(([label, pick]) => {
-    const list = catalogue.filter(pick); if (!list.length) return;
-    const og = document.createElement('optgroup'); og.label = label;
-    list.forEach(e => {
-      const o = document.createElement('option'); o.value = e.name;
-      o.textContent = e.name + (e.set === 'x' ? '' : '  ·  n = ' + e.n) + (e.limit ? '  ·  duration limit' : '') +
-        (e.bksStatus === 'verified' ? '  ·  BKS ' + fmt(e.bks, Number.isInteger(e.bks) ? 0 : 2) : '');
-      og.appendChild(o);
-    });
-    $('bench').appendChild(og);
+  /* benchmark picker: one card per benchmark set; a card opens the table of its instances (filter, sort, size bands for X);
+   * choosing a row loads the instance at once. The hidden <select id="bench"> keeps the chosen name for the rest of the page. */
+  const SETS = [
+    { id: 'small', title: 'Small (A, E, P)', cite: 'Augerat et al. 1995; Christofides and Eilon 1969', pick: e => e.set === 'small', note: 'small enough for the exact solver' },
+    { id: 'x', title: 'X', cite: 'Uchoa et al. 2017', pick: e => e.set === 'x', sizes: [[100, 199], [200, 299], [300, 499], [500, 1000]] },
+    { id: 'cmt', title: 'CMT', cite: 'Christofides, Mingozzi and Toth 1979', pick: e => e.set === 'cmt' },
+    { id: 'golden', title: 'Golden', cite: 'Golden et al. 1998', pick: e => e.set === 'golden' },
+    { id: 'cordeau', title: 'Cordeau MDVRP', cite: 'Cordeau et al. 1997', pick: e => e.kind === 'mdvrp' },
+    { id: 'other', title: 'Other', cite: '', pick: e => e.kind !== 'mdvrp' && !['x', 'cmt', 'golden', 'small'].includes(e.set) },
+  ].map(S => Object.assign(S, { list: catalogue.filter(S.pick) })).filter(S => S.list.length);
+  const setOfName = name => SETS.find(S => S.list.some(e => e.name === name));
+  const bksText = e => (e.bks == null ? '–' : fmt(e.bks, Number.isInteger(e.bks) ? 0 : 2));
+  let openSet = null, sortKey = 'name', sortDir = 1, sizeBand = -1;
+  catalogue.forEach(e => { const o = document.createElement('option'); o.value = e.name; o.textContent = e.name; $('bench').appendChild(o); });
+  $('setCards').innerHTML = SETS.map(S => {
+    const ns = S.list.map(e => e.n), ds = S.list.map(e => e.depots), lim = S.list.filter(e => e.limit).length;
+    const dep = Math.max(...ds) === 1 ? '1 depot' : Math.min(...ds) + '–' + Math.max(...ds) + ' depots';
+    S.desc = S.list.length + ' instances, ' + Math.min(...ns) + ' to ' + Math.max(...ns) + ' customers, ' + dep + (lim ? ', ' + lim + ' with a route-duration limit' : '') + (S.note ? '; ' + S.note : '');
+    return '<button type="button" class="setcard" data-set="' + S.id + '" aria-pressed="false" aria-controls="setTable" title="' + (S.cite ? S.cite + ': ' : '') + S.desc + '">' +
+      '<b>' + S.title + ' <span class="cnt">' + S.list.length + '</span></b>' +
+      '<span class="meta">n ' + Math.min(...ns) + '–' + Math.max(...ns) + ' · ' + dep + '</span></button>';
+  }).join('');
+  const naturalCmp = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  function renderSetTable() {
+    const S = SETS.find(x => x.id === openSet);
+    document.querySelectorAll('#setCards .setcard').forEach(c => { const on = c.dataset.set === openSet; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $('setTable').hidden = !S; if (!S) return;
+    $('setTitle').innerHTML = S.title + (S.cite ? ' <span class="small">(' + S.cite + ')</span>' : '');
+    const seg = $('sizeSeg');
+    seg.hidden = !S.sizes;
+    if (S.sizes) {
+      seg.innerHTML = '<button type="button" data-band="-1">all</button>' + S.sizes.map((r, i) => '<button type="button" data-band="' + i + '">' + r[0] + '–' + r[1] + '</button>').join('');
+      seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.band === sizeBand));
+    }
+    const q = $('setFilter').value.trim().toLowerCase(), band = S.sizes && sizeBand >= 0 ? S.sizes[sizeBand] : null;
+    const rows = S.list.filter(e => (!q || e.name.toLowerCase().includes(q)) && (!band || (e.n >= band[0] && e.n <= band[1])))
+      .sort((a, b) => sortDir * (sortKey === 'name' ? naturalCmp(a.name, b.name) : ((a[sortKey] == null ? Infinity : a[sortKey]) - (b[sortKey] == null ? Infinity : b[sortKey])) || naturalCmp(a.name, b.name)));
+    $('instTable').classList.toggle('md', S.id === 'cordeau');
+    $('instTable').querySelectorAll('th[data-sort]').forEach(th => { if (th.dataset.sort === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort'); });
+    const cur = $('bench').value;
+    $('instTable').tBodies[0].innerHTML = rows.map(e => '<tr tabindex="0" data-name="' + e.name + '" aria-selected="' + (e.name === cur) + '"' + (e.name === cur ? ' class="sel"' : '') + '>' +
+      '<td>' + e.name + (e.limit ? ' <span title="route-duration limit">⏱</span>' : '') + '</td>' + tdc(e.n, 'num') + tdc(e.depots, 'num dcol') +
+      '<td class="num' + (e.bksStatus === 'verified' ? '' : ' muted') + '" title="' + (e.bksNote || '').replace(/"/g, '&quot;') + '">' + bksText(e) + (e.bksStatus === 'verified' || e.bks == null ? '' : '*') + '</td></tr>').join('') ||
+      '<tr><td colspan="4" class="small">No instance matches the filter.</td></tr>';
+    $('setNote').textContent = S.desc.charAt(0).toUpperCase() + S.desc.slice(1) + '. ' + rows.length + ' of ' + S.list.length + ' shown. BKS = best-known value' + (S.list.some(e => e.bks != null && e.bksStatus !== 'verified') ? '; * = secondary reference, not verified against a published table' : ' (verified)') + '. Click a row, or press Enter on it, to load the instance.';
+  }
+  function scrollToSelected() {
+    const wrap = $('instTable').parentElement, tr = $('instTable').querySelector('tr.sel');
+    if (tr) wrap.scrollTop = Math.max(0, tr.offsetTop - wrap.clientHeight / 2);
+  }
+  function openSetTable(id, keepScroll) {
+    if (openSet !== id) { $('setFilter').value = ''; sizeBand = -1; }
+    openSet = id; renderSetTable(); if (!keepScroll) scrollToSelected();
+  }
+  $('setCards').addEventListener('click', e => {
+    const c = e.target.closest('.setcard'); if (!c) return;
+    if (openSet === c.dataset.set) { openSet = null; renderSetTable(); } else openSetTable(c.dataset.set);
   });
+  $('setFilter').addEventListener('input', () => renderSetTable());
+  $('sizeSeg').addEventListener('click', e => { const b = e.target.closest('[data-band]'); if (!b) return; sizeBand = +b.dataset.band; renderSetTable(); });
+  $('instTable').tHead.addEventListener('click', e => {
+    const th = e.target.closest('th[data-sort]'); if (!th) return;
+    if (sortKey === th.dataset.sort) sortDir = -sortDir; else { sortKey = th.dataset.sort; sortDir = 1; }
+    renderSetTable();
+  });
+  $('instTable').tBodies[0].addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-name]'); if (!tr) return;
+    if ($('bench').value === tr.dataset.name && I && entry && entry.name === tr.dataset.name && !stale) return;
+    $('bench').value = tr.dataset.name;
+    $('instTable').querySelectorAll('tbody tr[data-name]').forEach(r => { const on = r === tr; r.classList.toggle('sel', on); r.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('bench').dispatchEvent(new Event('change', { bubbles: true }));            // loads the instance (and updates the address bar)
+  });
+
+  /* preview of the loaded instance: depots (squares) and customers (dots), for every source */
+  function drawPreview() {
+    if (!I) { $('previewFig').hidden = true; return; }
+    $('previewFig').hidden = false;
+    drawRoutes($('preview'), null, 0.62);
+    const cap = I.name + ': ' + I.n + ' customers (●), ' + I.t + (I.t === 1 ? ' depot' : ' depots') + ' (■)' + (I.meta && I.meta.layout === 'computed' ? '; positions computed from the distances' : '');
+    $('previewCap').textContent = cap; $('preview').setAttribute('aria-label', 'Preview of ' + cap);
+  }
 
   /* the source tabs and every instance control load the new instance at once (a stale instance is never solved by mistake) */
   function selectSrc(s, load) {
@@ -184,6 +244,7 @@
         I = VRP.generate(clamp(+$('n').value, 10, 400), t, +$('gseed').value, { routeSize: +$('rs').value, clustered: $('clustered').checked }); entry = null;
       }
       runs = []; viewIdx = -1; cmpMode = false; hiMethod = null; clearStale(); setTableMode(); showInfo(); drawAll(); $('solve').disabled = false;
+      drawPreview(); if (src === 'bench' && openSet) renderSetTable();
       App.loaded.forEach(f => f(I, entry));
       status('Loaded ' + I.name + ' (' + I.n + ' customers, ' + I.t + (I.t === 1 ? ' depot' : ' depots') + (I.meta && I.meta.autoCapacity ? ', vehicle capacity set automatically to ' + I.Q[0] : '') + (I.meta && I.meta.matrix ? ', distances from the matrix' : I.meta && I.meta.geo ? ', great-circle distances in km' : '') + '). Press Solve.' +
         (I.meta && I.meta.layout === 'computed' ? ' The map positions are computed from the distances and are approximate.' : '') +
@@ -432,27 +493,31 @@
     const dy = yt.length > 1 ? Math.abs(yt[1] - yt[0]) : 1, yd = dy >= 1 ? (Math.abs(yt[0]) < 100 ? 1 : 0) : Math.min(4, Math.ceil(-Math.log10(dy) - 1e-9));   // enough decimals to tell the ticks apart
     yt.forEach(v => { const y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + w, y); g.stroke(); g.fillText(fmt(v, yd), L - 6, y); });
     g.textAlign = 'center'; g.textBaseline = 'top';
-    (xt || []).forEach(v => { const x = Math.round(X(v)) + .5; g.beginPath(); g.moveTo(x, T + h); g.lineTo(x, T + h + 4); g.stroke(); g.fillText(v >= 1000 ? fmt(v / 1000, 0) + 'k' : String(+v.toPrecision(4)), x, T + h + 6); });
+    const dx = xt && xt.length > 1 ? Math.abs(xt[1] - xt[0]) : 1000, kd = dx >= 1000 ? 0 : Math.min(3, Math.ceil(-Math.log10(dx / 1000) - 1e-9));   // "1.5k", never "2k, 2k"
+    (xt || []).forEach(v => { const x = Math.round(X(v)) + .5; g.beginPath(); g.moveTo(x, T + h); g.lineTo(x, T + h + 4); g.stroke(); g.fillText(v >= 1000 ? fmt(v / 1000, kd) + 'k' : String(+v.toPrecision(4)), x, T + h + 6); });
     g.strokeRect(L + .5, T + .5, w, h);
     if (xlabel) { g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(xlabel, L + w / 2, H - 4); }
     g.save(); g.beginPath(); g.rect(L, T, w, h); g.clip();
     return { g, X, Y, L, T, w, h, W, H, end() { g.restore(); } };
   }
   function note(cv, ratio, text) {
+    cv.setAttribute('aria-label', text);
     const [g, W] = fit(cv, ratio); g.fillStyle = css('--muted'); g.font = '13px ' + css('--font'); g.textBaseline = 'top';
     const words = text.split(' '); let line = '', y = 14;
     words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > W - 28 && line) { g.fillText(line, 14, y); y += 18; line = wd; } else line = t; });
     g.fillText(line, 14, y);
   }
 
-  function drawAll() { drawMap(); drawConv(); drawDisp(); updateTable(); updateRank(); updateKpis(); if (window.VRPApp) window.VRPApp.redrawn.forEach(f => f()); }
+  function drawAll() { $('actionBar').classList.toggle('running', solving); drawMap(); drawConv(); drawDisp(); updateTable(); updateRank(); updateKpis(); if (window.VRPApp) window.VRPApp.redrawn.forEach(f => f()); }
 
-  const depotColor = d => css('--c' + (d % 6 + 1));
+  const depotColor = d => css('--c' + (d % 7 + 1));
   function drawMap() {
     const cv = $('map');
     if (!I) { note(cv, 0.85, 'Load an instance to see it here.'); return; }
     const run = shownRun(), sol = run && run.sol;
     drawRoutes(cv, sol, 0.85);
+    $('map').setAttribute('aria-label', run ? 'Routes of ' + (cmpMode ? run.method + ' ' : '') + 'run ' + run.k + ' on ' + I.name + ': cost ' + fmt(run.cost, 1) + ', ' + nRoutes(run) + ' routes' + (run.violations ? (run.violations.length ? ', infeasible' : ', feasible') : '') + '.' :
+      'Map of ' + I.name + ': ' + I.n + ' customers and ' + I.t + (I.t === 1 ? ' depot' : ' depots') + ', not solved yet.');
     $('mapCap').textContent = run ? '· ' + (cmpMode ? run.method + ' ' : '') + 'run ' + run.k + (run === bestRun(solving ? runs : statRuns()) ? (solving ? ' (best so far)' : ' (best)') : '') + ' · cost ' + fmt(run.cost, 1) : '· ' + I.name;
     $('mapLegend').innerHTML = I.t === 1 ? '<span>depot ■, customers ●, one colour per route</span>' :
       Array.from({ length: I.t }, (_, d) => '<span><i style="background:' + depotColor(d) + '"></i>depot ' + (d + 1) + '</span>').join('');
@@ -470,7 +535,7 @@
       sol.routes.forEach((r, k) => {
         if (!r.nodes.length) return;
         const idx = per[r.d]++;
-        g.strokeStyle = I.t === 1 ? css('--c' + (k % 6 + 1)) : depotColor(r.d);
+        g.strokeStyle = I.t === 1 ? css('--c' + (k % 7 + 1)) : depotColor(r.d);
         g.globalAlpha = I.t === 1 ? 1 : 0.95 - 0.35 * ((idx % 4) / 3);
         g.lineWidth = 1.6; g.beginPath(); g.moveTo(X(I.n + r.d), Y(I.n + r.d));
         r.nodes.forEach(c => g.lineTo(X(c), Y(c))); g.lineTo(X(I.n + r.d), Y(I.n + r.d)); g.stroke();
@@ -522,6 +587,7 @@
     if (best && best.hist.length) line(best, css('--accent'), 2.2, 1);
     if (showRef) { const y = P.Y(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P.L, y); g.lineTo(P.L + P.w, y); g.stroke(); g.setLineDash([]); }
     P.end();
+    $('conv').setAttribute('aria-label', 'Convergence chart: best cost so far of ' + withHist.length + (withHist.length === 1 ? ' run' : ' runs') + ' over ' + (axis === 'time' ? 'compute time' : 'iterations') + (best ? '; best final cost ' + fmt(best.cost, 1) : '') + (showRef ? '; reference ' + fmt(entry.bks, Number.isInteger(entry.bks) ? 0 : 2) : '') + '.');
     $('convLegend').innerHTML = '<span><i style="background:' + css('--accent') + '"></i>runs (thick: best)</span>' +
       (bandOk ? '<span><i style="background:' + css('--c2') + '"></i>mean ± sd over ' + done.length + ' runs</span>' : (runs.length > 1 ? '<span class="small">mean ± sd appears when all runs have finished</span>' : '')) +
       (showRef ? '<span><i style="background:' + css('--ok') + '"></i>' + (entry.bksStatus === 'verified' ? 'best known' : 'reference') + ' ' + fmt(entry.bks, Number.isInteger(entry.bks) ? 0 : 2) + '</span>' : '');
@@ -553,6 +619,7 @@
     gg.fillText('mean ± sd', mx, P.T + P.h + 6); gg.textBaseline = 'alphabetic'; gg.fillText('run #', P.L + P.w * (n / 2 + 0.5) / xr[1], P.H - 4);
     $('dispNote').textContent = 'n = ' + n + (n === 1 ? ' run' : ' runs') + ': mean ' + fmt(S.mean, 1) + (n > 1 ? ', sd ' + fmt(S.sd, 1) + ' (' + fmt(100 * S.sd / S.mean, 2) + ' % of the mean)' : '') +
       ', best ' + fmt(S.min, 1) + ', worst ' + fmt(S.max, 1) + (n > 1 ? ', median ' + fmt(S.median, 1) : '') + '.' + (n === 1 ? ' Run at least two seeds to see a spread.' : '');
+    $('disp').setAttribute('aria-label', 'Final cost per run. ' + $('dispNote').textContent);
   }
 
 
@@ -562,6 +629,19 @@
       const all = runs.filter(r => r.method === id), full = all.filter(r => r.status === 'done' && r.sol), part = all.filter(r => r.status === 'stopped' && r.sol), use = full.length ? full : part;
       return { id, ci, all, runs: use, S: use.length ? RunStats.summary(use.map(r => r.cost)) : null, best: bestRun(use), complete: all.length > 0 && all.every(r => r.status === 'done') };
     });
+  }
+  /* style of every compared method; with many methods, the TOP_N best (by mean final cost, or best cost so far while
+   * running) keep a colour and the others are drawn in grey */
+  function methodStyles(gs) {
+    const st = new Map();
+    if (cmpIds.length <= FOCUS_N) { cmpIds.forEach((id, ci) => st.set(id, { color: MCOL(ci), dash: MDASH[ci % 4], top: true, order: ci })); return st; }
+    const score = g => (g.S ? g.S.mean : g.all.reduce((b, r) => (r.sol && isFinite(r.cost) ? Math.min(b, r.cost) : b), Infinity));
+    const ranked = (gs || methodGroups()).map(g => ({ id: g.id, ci: g.ci, sc: score(g) })).sort((a, b) => a.sc - b.sc || a.ci - b.ci);
+    ranked.forEach((r, k) => {
+      const top = k < TOP_N && isFinite(r.sc);
+      st.set(r.id, top ? { color: MCOL(k), dash: MDASH[k % 4], top, order: k } : { color: css('--muted'), dash: [], top: false, order: k });
+    });
+    return st;
   }
   function drawConvCompare() {
     const cv = $('conv'), gs = methodGroups().filter(g => g.all.some(r => r.hist.length));
@@ -575,13 +655,19 @@
     if ($('zoom').checked) { let h2 = -Infinity; withH.forEach(r => { h2 = Math.max(h2, RunStats.valueAt(r.hist, 2, xmax * 0.08)); }); hi = Math.max(lo + 1e-6, Math.min(hi, h2)); }
     const padY = padOf(lo, hi, 0.05), yr = [lo - padY, hi + padY];
     const P = plot(cv, 0.58, [0, xmax / 1000], yr, RunStats.ticks(0, xmax / 1000, 5), RunStats.ticks(yr[0], yr[1], 5), 'compute time per run (s)'), g = P.g;
-    const style = (m, alpha, w) => { g.strokeStyle = MCOL(m.ci); g.setLineDash(MDASH[Math.floor(m.ci / 6) % 3]); g.lineWidth = w; g.globalAlpha = hiMethod && hiMethod !== m.id ? Math.min(alpha, 0.18) : alpha; };
-    gs.slice().sort((a, b) => (a.id === hiMethod) - (b.id === hiMethod)).forEach(m => {
+    const ST = methodStyles(), focus = cmpIds.length > FOCUS_N;
+    const style = (m, alpha, w) => {
+      const t = ST.get(m.id), hot = m.id === hiMethod;
+      g.strokeStyle = hot && !t.top ? css('--ink') : t.color; g.setLineDash(t.dash);
+      g.lineWidth = t.top || hot ? w : 1; g.globalAlpha = hiMethod && !hot ? Math.min(alpha, 0.18) : t.top || hot ? alpha : Math.min(alpha, 0.35);
+    };
+    const layer = m => (m.id === hiMethod ? 2 : ST.get(m.id).top ? 1 : 0);
+    gs.slice().sort((a, b) => layer(a) - layer(b)).forEach(m => {
       const done = m.runs.filter(r => r.hist.length && r.status === 'done');
       if (m.complete && done.length) {
         const c = RunStats.curves(done, 'time', 140, xmax);
         if (done.length >= 2 && m.id === hiMethod) {
-          g.setLineDash([]); g.fillStyle = MCOL(m.ci); g.globalAlpha = 0.18; g.beginPath();
+          g.setLineDash([]); g.fillStyle = ST.get(m.id).top ? ST.get(m.id).color : css('--ink'); g.globalAlpha = 0.18; g.beginPath();
           c.grid.forEach((x, k) => { const px = P.X(x / 1000), py = P.Y(c.mean[k] + c.sd[k]); if (k) g.lineTo(px, py); else g.moveTo(px, py); });
           for (let k = c.grid.length - 1; k >= 0; k--) g.lineTo(P.X(c.grid[k] / 1000), P.Y(c.mean[k] - c.sd[k]));
           g.closePath(); g.fill();
@@ -599,11 +685,17 @@
     });
     if (showRef) { const y = P.Y(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P.L, y); g.lineTo(P.L + P.w, y); g.stroke(); g.setLineDash([]); }
     P.end();
-    $('convLegend').innerHTML = cmpIds.map((id, ci) => {
-      const dash = MDASH[Math.floor(ci / 6) % 3].join(',');
-      return '<span class="lg' + (hiMethod === id ? ' on' : '') + '" data-m="' + id + '" title="' + VRP.METHODS[id].label + '"><svg width="24" height="8" aria-hidden="true"><line x1="0" y1="4" x2="24" y2="4" stroke="' + MCOL(ci) + '" stroke-width="2.6"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/></svg>' + id + '</span>';
-    }).join('') + (showRef ? '<span><i style="background:' + css('--ok') + '"></i>' + (entry.bksStatus === 'verified' ? 'best known' : 'reference') + ' ' + fmt(entry.bks, Number.isInteger(entry.bks) ? 0 : 2) + '</span>' : '') +
-      '<span class="small">' + (solving ? 'thin lines: runs so far; ' : 'lines: mean over runs; ') + 'click a method to highlight it (sd band) and draw its best run</span>';
+    const legendItem = id => { const t = ST.get(id), dash = t.dash.join(',');
+      return '<span class="lg' + (hiMethod === id ? ' on' : '') + (t.top ? '' : ' grey') + '" data-m="' + id + '" role="button" tabindex="0" aria-pressed="' + (hiMethod === id) + '" title="' + VRP.METHODS[id].label + '"><svg width="24" height="8" aria-hidden="true"><line x1="0" y1="4" x2="24" y2="4" stroke="' + t.color + '" stroke-width="2.6"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/></svg>' + id + '</span>'; };
+    const order = cmpIds.slice().sort((a, b) => ST.get(a).order - ST.get(b).order), tops = order.filter(id => ST.get(id).top), rest = order.filter(id => !ST.get(id).top);
+    const fid = document.activeElement && $('convLegend').contains(document.activeElement) ? document.activeElement.dataset.m : null;
+    $('convLegend').innerHTML = (focus ? '<span class="small">best ' + tops.length + ':</span>' : '') + tops.map(legendItem).join('') +
+      (rest.length ? '<span class="small">others (grey):</span>' + rest.map(legendItem).join('') : '') +
+      (showRef ? '<span><i style="background:' + css('--ok') + '"></i>' + (entry.bksStatus === 'verified' ? 'best known' : 'reference') + ' ' + fmt(entry.bks, Number.isInteger(entry.bks) ? 0 : 2) + '</span>' : '') +
+      '<span class="small">' + (solving ? 'thin lines: runs so far; ' : 'lines: mean over runs; ') + (focus ? 'with more than ' + FOCUS_N + ' methods only the ' + TOP_N + ' best are coloured; ' : '') + 'click a method (or press Enter on it) to highlight it with its sd band and draw its best run</span>';
+    if (fid) { const el = $('convLegend').querySelector('[data-m="' + fid + '"]'); if (el) el.focus({ preventScroll: true }); }
+    const lead = order[0], lg = methodGroups().find(x => x.id === lead);
+    $('conv').setAttribute('aria-label', 'Convergence chart: mean best-so-far cost over compute time for ' + cmpIds.length + ' methods' + (lg && lg.S ? '; lowest mean final cost: ' + lead + ' (' + fmt(lg.S.mean, 1) + ')' : '') + '.');
   }
   function drawDispCompare() {
     const cv = $('disp'), gs = methodGroups().filter(g => g.S).sort((a, b) => a.S.mean - b.S.mean);
@@ -612,12 +704,14 @@
     gs.forEach(g => { g.runs.forEach(r => { lo = Math.min(lo, r.cost); hi = Math.max(hi, r.cost); }); lo = Math.min(lo, g.S.mean - g.S.sd); hi = Math.max(hi, g.S.mean + g.S.sd); });
     const showRef = entry && entry.bks != null && entry.bksStatus !== 'unverified';
     if (showRef) { lo = Math.min(lo, entry.bks); hi = Math.max(hi, entry.bks); }
+    if (gs.length > FOCUS_N) { drawDispCompareH(cv, gs, lo, hi, showRef); return; }
+    const ST = methodStyles(gs);
     const padY = padOf(lo, hi, 0.1), yr = [lo - padY, hi + padY], n = gs.length;
     const P = plot(cv, 0.58, [0.4, n + 0.6], yr, [], RunStats.ticks(yr[0], yr[1], 5), ''), g = P.g;
     if (showRef) { const y = P.Y(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P.L, y); g.lineTo(P.L + P.w, y); g.stroke(); g.setLineDash([]); }
     gs.forEach((m, i) => {
       const x0 = P.X(i + 1), k = m.runs.length, hot = m.id === hiMethod;
-      g.globalAlpha = hiMethod && !hot ? 0.35 : 1; g.fillStyle = MCOL(m.ci);
+      g.globalAlpha = hiMethod && !hot ? 0.35 : 1; g.fillStyle = ST.get(m.id).color;
       m.runs.forEach((r, j) => { const dx = k > 1 ? (j / (k - 1) - 0.5) * 0.5 * (P.X(2) - P.X(1)) : 0; g.beginPath(); g.arc(x0 + dx, P.Y(r.cost), hot ? 4 : 3, 0, 6.2832); g.fill(); });
       const a = P.Y(m.S.mean + m.S.sd), b = P.Y(m.S.mean - m.S.sd);
       g.strokeStyle = css('--ink'); g.fillStyle = css('--ink'); g.lineWidth = 2;
@@ -627,21 +721,56 @@
     P.end();
     g.fillStyle = css('--muted'); g.font = '11px ' + css('--font'); g.textAlign = 'center'; g.textBaseline = 'top';
     gs.forEach((m, i) => g.fillText(m.id, P.X(i + 1), P.T + P.h + 6 + (n > 9 && i % 2 ? 12 : 0)));
+    dispCompareNote(gs);
+  }
+  function dispCompareNote(gs) {
     const w = gs[0];
     $('dispNote').textContent = 'Methods sorted by mean final cost; each dot is one run, the bar is the mean ± one sample sd. Best mean: ' + w.id + ' (' + fmt(w.S.mean, 1) + (w.S.n > 1 ? ' ± ' + fmt(w.S.sd, 1) : '') + ', n = ' + w.S.n + ').';
+    $('disp').setAttribute('aria-label', 'Final cost per run of ' + gs.length + ' methods, sorted by mean. ' + gs.slice(0, 5).map((m, i) => (i + 1) + '. ' + m.id + ' ' + fmt(m.S.mean, 1)).join(', ') + (gs.length > 5 ? ', …' : '') + '.');
+  }
+  /* many methods: one row per method (sorted by mean, best on top), cost on the horizontal axis, so that every label is readable */
+  function drawDispCompareH(cv, gs, lo, hi, showRef) {
+    const ST = methodStyles(gs), n = gs.length, rowH = 20, T = 8, B = 36, Rr = 16;
+    const W0 = cv.clientWidth || 600, [g, W, H] = fit(cv, (T + B + rowH * n) / W0);
+    g.font = '11px ' + css('--font');
+    const L = Math.ceil(Math.max(...gs.map(m => g.measureText(m.id).width))) + 16, w = W - L - Rr, h = H - T - B;
+    const pad = padOf(lo, hi, 0.06), xr = [lo - pad, hi + pad], xt = RunStats.ticks(xr[0], xr[1], 5);
+    const X = v => L + w * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = i => T + rowH * (i + 0.5);
+    const dx = xt.length > 1 ? Math.abs(xt[1] - xt[0]) : 1, xd = dx >= 1 ? (Math.abs(xt[0]) < 100 ? 1 : 0) : Math.min(4, Math.ceil(-Math.log10(dx) - 1e-9));
+    g.lineWidth = 1; g.strokeStyle = css('--line'); g.fillStyle = css('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
+    xt.forEach(v => { const x = Math.round(X(v)) + .5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + h + 4); g.stroke(); g.fillText(fmt(v, xd), x, T + h + 6); });
+    g.textBaseline = 'alphabetic'; g.fillText('final cost', L + w / 2, H - 4);
+    g.strokeRect(L + .5, T + .5, w, h);
+    gs.forEach((m, i) => {
+      const y = Y(i), hot = m.id === hiMethod, t = ST.get(m.id);
+      if (hot) { g.fillStyle = css('--code'); g.fillRect(L + 1, y - rowH / 2, w - 1, rowH); }
+      g.fillStyle = hot || t.top ? css('--ink') : css('--muted'); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(m.id, L - 6, y);
+      g.globalAlpha = hiMethod && !hot ? 0.35 : 1; g.fillStyle = t.top ? t.color : hot ? css('--ink') : css('--muted');
+      const k = m.runs.length;
+      m.runs.forEach((r, j) => { const dy = k > 1 ? (j / (k - 1) - 0.5) * 0.5 * rowH : 0; g.beginPath(); g.arc(X(r.cost), y + dy, hot ? 3.5 : 2.6, 0, 6.2832); g.fill(); });
+      const a = X(m.S.mean - m.S.sd), b = X(m.S.mean + m.S.sd);
+      g.strokeStyle = css('--ink'); g.fillStyle = css('--ink'); g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); g.moveTo(a, y - 4); g.lineTo(a, y + 4); g.moveTo(b, y - 4); g.lineTo(b, y + 4); g.stroke();
+      g.fillRect(X(m.S.mean) - 1.5, y - 6, 3, 12); g.globalAlpha = 1;
+    });
+    if (showRef) { const x = X(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + h); g.stroke(); g.setLineDash([]); }
+    dispCompareNote(gs);
   }
   function updateRank() {
     if (!cmpMode) return;
     const gs = methodGroups().filter(g => g.S).sort((a, b) => a.S.mean - b.S.mean), tb = $('rankTable').tBodies[0];
-    const target = sessCfg && sessCfg.secs; let off = 0;
+    const target = sessCfg && sessCfg.secs, ST = methodStyles(gs); let off = 0;
+    const fm = document.activeElement && tb.contains(document.activeElement) ? document.activeElement.dataset.m : null;
     tb.innerHTML = gs.map((m, i) => {
       const gap = refGap(m.S.mean), tm = RunStats.mean(m.runs.map(r => r.seconds)), bad = target && m.complete && Math.abs(tm / target - 1) > 0.25;
       if (bad) off++;
       const tcell = bad ? '<td class="num warn" title="mean run time is ' + fmt(100 * (tm / target - 1), 0) + ' % off the target of ' + target + ' s">' + fmt(tm, 2) + ' ⚠</td>' : tdc(fmt(tm, 2), 'num');
-      return '<tr data-m="' + m.id + '" class="' + (i === 0 ? 'best ' : '') + (m.id === hiMethod ? 'sel' : '') + '">' + tdc(i + 1, 'num') +
-        '<td title="' + VRP.METHODS[m.id].label + '"><b>' + m.id + '</b> <span class="small">' + VRP.METHODS[m.id].label + '</span></td>' + tdc(fmt(m.S.mean, 1), 'num') + tdc(m.S.n > 1 ? fmt(m.S.sd, 1) : '–', 'num') + tdc(fmt(m.S.min, 1), 'num') +
+      const sw = ST.get(m.id), dash = sw.dash.join(',');
+      return '<tr tabindex="0" data-m="' + m.id + '" aria-selected="' + (m.id === hiMethod) + '" class="' + (i === 0 ? 'best ' : '') + (m.id === hiMethod ? 'sel' : '') + '">' + tdc(i + 1, 'num') +
+        '<td title="' + VRP.METHODS[m.id].label + '"><svg class="sw" width="18" height="8" aria-hidden="true"><line x1="0" y1="4" x2="18" y2="4" stroke="' + sw.color + '" stroke-width="2.6"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/></svg><b>' + m.id + '</b> <span class="small">' + VRP.METHODS[m.id].label + '</span></td>' + tdc(fmt(m.S.mean, 1), 'num') + tdc(m.S.n > 1 ? fmt(m.S.sd, 1) : '–', 'num') + tdc(fmt(m.S.min, 1), 'num') +
         tdc(isNaN(gap) ? '–' : fmtGap(gap), 'num') + tcell + tdc(m.runs[0].iters.toLocaleString('en-US'), 'num') + tdc(m.S.n + (m.complete ? '' : ' (' + m.all.length + ')'), 'num') + '</tr>';
     }).join('');
+    if (fm) { const el = tb.querySelector('tr[data-m="' + fm + '"]'); if (el) el.focus({ preventScroll: true }); }
     $('rankNote').textContent = 'Ranked by the mean final cost over runs that use the same seeds. sd is the sample standard deviation. With few runs the ranking is only indicative: a difference of means below about one sd is no evidence that one method is better. Iterations were sized so that one run takes about the same compute time; check the time column.' +
       (off ? ' ⚠ marks ' + off + (off === 1 ? ' method whose' : ' methods whose') + ' mean run time is more than 25 % off the target of ' + target + ' s: for ' + (off === 1 ? 'it' : 'them') + ' the comparison at equal time is only approximate (the timing probe is short; parallel workers share the CPU).' : '');
   }
@@ -657,7 +786,7 @@
 
   function updateTable() {
     const tb = $('runTable').tBodies[0], best = bestRun(solving ? runs : statRuns()), shown = shownRun();
-    const td = tdc;
+    const td = tdc, fi = document.activeElement && tb.contains(document.activeElement) ? document.activeElement.dataset.i : null;
     tb.innerHTML = runs.map(r => {
       const fin = r.status === 'done' || r.status === 'stopped', cls = (r === best ? 'best ' : '') + (r === shown ? 'sel' : '');
       let cells;
@@ -671,8 +800,9 @@
           '<td class="' + (ok ? 'feas-ok' : 'feas-bad') + '" title="' + (r.violations || []).slice(0, 5).join(' / ').replace(/"/g, '') + '">' + (ok ? '✓' : '✗') +
           (r.status === 'stopped' ? ' <span class="small">stopped at ' + fmt(100 * r.iter / r.total, 0) + ' %</span>' : '') + '</td>';
       }
-      return '<tr data-i="' + r.idx + '" class="' + cls + '">' + cells + '</tr>';
+      return '<tr' + (r.sol ? ' tabindex="0"' : '') + ' data-i="' + r.idx + '" aria-selected="' + (r === shown) + '" class="' + cls + '">' + cells + '</tr>';
     }).join('');
+    if (fi != null) { const el = tb.querySelector('tr[data-i="' + fi + '"]'); if (el) el.focus({ preventScroll: true }); }
   }
   $('runTable').tBodies[0].addEventListener('click', e => {
     const tr = e.target.closest('tr'); if (!tr) return;
@@ -768,9 +898,10 @@
     try { localStorage.setItem('vrp-ui-mode', m); } catch (e) { /* private browsing */ }
   }
   document.querySelectorAll('#modeSeg [data-mode]').forEach(b => b.addEventListener('click', () => setUiMode(b.dataset.mode)));
-  $('guide').addEventListener('toggle', () => { try { localStorage.setItem('vrp-guide', $('guide').open ? 'open' : 'closed'); } catch (e) { /* ignore */ } });
+  let guideSkip = false;                          // the toggle event of the page's own start-up choice is not a visitor's choice
+  $('guide').addEventListener('toggle', () => { if (guideSkip) { guideSkip = false; return; } try { localStorage.setItem('vrp-guide', $('guide').open ? 'open' : 'closed'); } catch (e) { /* ignore */ } });
 
-  window.addEventListener('resize', schedule);
+  window.addEventListener('resize', () => { schedule(); drawPreview(); });
 
   /* hooks for the exact-solution card (exact-ui.js): the loaded instance, the best feasible heuristic run, drawing and files */
   const App = window.VRPApp = {
@@ -830,7 +961,8 @@
     let savedMode = null, savedGuide = null;
     try { savedMode = localStorage.getItem('vrp-ui-mode'); savedGuide = localStorage.getItem('vrp-guide'); } catch (e) { /* ignore */ }
     setUiMode(q.get('mode') === 'expert' || q.get('mode') === 'simple' ? q.get('mode') : expertParams ? 'expert' : savedMode || 'simple');
-    $('guide').open = savedGuide !== 'closed';
+    let visited = null; try { visited = localStorage.getItem('vrp-visited'); localStorage.setItem('vrp-visited', '1'); } catch (e) { /* ignore */ }
+    const gOpen = savedGuide ? savedGuide === 'open' : !visited; guideSkip = gOpen !== $('guide').open; $('guide').open = gOpen;          // open on the first visit, then as the visitor left it
     if (q.get('method') && VRP.METHODS[q.get('method')]) $('method').value = q.get('method');
     describeMethod();
     if (['quick', 'standard', 'long'].includes(q.get('effort'))) $('effort').value = q.get('effort');
@@ -852,6 +984,7 @@
     updateEst();
     const want = q.get('inst') && catalogue.some(e => e.name === q.get('inst')) ? q.get('inst') : 'X-n101-k25';
     if (catalogue.length) $('bench').value = want;
+    if (catalogue.length) { const S0 = setOfName(want); if (S0) openSetTable(S0.id); }
     const rnd = (q.get('rnd') || '').split(',').map(Number);
     if (q.get('rnd') && rnd.length >= 3 && rnd.every(isFinite)) {
       selectSrc('random', false); $('n').value = rnd[0]; $('t').value = rnd[1]; $('gseed').value = rnd[2];
@@ -859,6 +992,7 @@
     }
     drawAll();
     await loadInstance();
+    scrollToSelected();
     if (!I) {                                         // offline: fall back to a generated instance
       selectSrc('random', false); await loadInstance();
       status('Benchmark download failed; using a random instance instead. ' + $('status').textContent);
