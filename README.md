@@ -47,7 +47,7 @@ CVRPLIB `.vrp` files and Cordeau MDVRP files are accepted too.
 
 ## What is in the Learn guide
 
-The mathematical models (CVRP and MDVRP), the family of variants, what changes with several depots, construction heuristics, local-search operators with animations, a catalogue of the 31 search methods with their sources, benchmark data sets, open-source solvers, and open research directions. Every citation is listed with its DOI where one could be confirmed ([`references.bib`](references.bib)).
+The mathematical models (CVRP and MDVRP), the family of variants, what changes with several depots, construction heuristics (savings, sweep, multi-terminal sweep, nearest neighbour and cheapest insertion, each animated step by step), local-search operators with animations, a catalogue of the 31 search methods with their sources, benchmark data sets, open-source solvers, and open research directions. Every citation is listed with its DOI where one could be confirmed ([`references.bib`](references.bib)). The guide opens as eight topic cards; a card expands below the grid, the long topics (heuristics, operators) are split into tabs, and "Open all topics" shows the whole page for searching or printing.
 
 ## Scope and limits
 
@@ -58,6 +58,7 @@ The solver is an educational implementation. It is written from the cited papers
 ```
 docs/      the website (GitHub Pages): index.html (Solver), learn.html (Learn), assets/, data/ (bundled examples)
            assets/exact.js, exact-worker.js, exact-ui.js: exact solver (models, model and solution files, HiGHS worker, card)
+           assets/learn-cards.js: topic cards and tabs of the Learn page; assets/construct-trace.js: step traces for the construction animations
            assets/highs/: HiGHS WebAssembly build (highs-js 1.16.0, MIT licence)
            sw.js, manifest.webmanifest, assets/pwa.js, assets/icons/: installable offline app (service worker, install button)
 tests/     Node tests of the solver engine, the CSV reader, the bundled examples, the reference list and the exact solver
