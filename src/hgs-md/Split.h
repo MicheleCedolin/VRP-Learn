@@ -106,6 +106,12 @@ class Split
   // Split for limited fleet
   int splitLF(Individual & indiv);
 
+	// HGS-MD: Split with a depot choice per route (several depots)
+	std::vector <int> chromNode;      // chromNode[i] = client at position i (1-based) of the giant tour
+	double segmentCost(int i, int j, double load, double distance, double serviceDuration, int & bestDepot) const;
+	void splitMD(Individual & indiv);
+
+
 public:
 
   // General Split function (tests the unlimited fleet, and only if it does not produce a feasible solution, runs the Split algorithm for limited fleet)

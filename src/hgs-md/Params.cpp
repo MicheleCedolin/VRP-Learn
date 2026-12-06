@@ -1,8 +1,9 @@
 #include "Params.h"
 
-// The universal constructor for both executable and shared library
-// When the executable is run from the commandline,
-// it will first generate an CVRPLIB instance from .vrp file, then supply necessary information.
+// HGS-MD (VRP-Learn): Params of HGS-CVRP (Vidal 2022) with the multi-depot fields of Params.h.
+// The single-depot constructor behaves exactly as in HGS-CVRP.
+
+// The universal constructor for both executable and shared library (single depot, as in HGS-CVRP)
 Params::Params(
 	const std::vector<double>& x_coords,
 	const std::vector<double>& y_coords,
@@ -19,10 +20,42 @@ Params::Params(
 	: ap(ap), isDurationConstraint(isDurationConstraint), nbVehicles(nbVeh), durationLimit(durationLimit),
 	  vehicleCapacity(vehicleCapacity), timeCost(dist_mtx), verbose(verbose)
 {
+	init(x_coords, y_coords, service_time, demands, (int)demands.size() - 1, std::vector<int>(1, nbVeh));
+}
+
+// Multi-depot constructor: the vectors cover the nodes 0..nbClients+nbDepots-1, fleet has one entry per depot
+Params::Params(
+	const std::vector<double>& x_coords,
+	const std::vector<double>& y_coords,
+	const std::vector<std::vector<double>>& dist_mtx,
+	const std::vector<double>& service_time,
+	const std::vector<double>& demands,
+	double vehicleCapacity,
+	double durationLimit,
+	const std::vector<int>& fleet,
+	bool isDurationConstraint,
+	bool verbose,
+	const AlgorithmParameters& ap
+)
+	: ap(ap), isDurationConstraint(isDurationConstraint), nbVehicles(0), durationLimit(durationLimit),
+	  vehicleCapacity(vehicleCapacity), timeCost(dist_mtx), verbose(verbose)
+{
+	init(x_coords, y_coords, service_time, demands, (int)demands.size() - (int)fleet.size(), fleet);
+}
+
+void Params::init(const std::vector<double>& x_coords, const std::vector<double>& y_coords, const std::vector<double>& service_time,
+	const std::vector<double>& demands, int nbClientsIn, const std::vector<int>& fleet)
+{
 	// This marks the starting time of the algorithm
 	startTime = clock();
 
-	nbClients = (int)demands.size() - 1; // Need to substract the depot from the number of nodes
+	nbClients = nbClientsIn;
+	nbDepots = (int)fleet.size();
+	int nbNodes = nbClients + nbDepots;
+	if (nbDepots < 1 || (int)demands.size() != nbNodes || (int)timeCost.size() != nbNodes)
+		throw std::string("Inconsistent input sizes (clients, depots, distance matrix)");
+	depotNode = std::vector<int>(nbDepots);
+	for (int d = 0; d < nbDepots; d++) depotNode[d] = (d == 0) ? 0 : nbClients + d;
 	totalDemand = 0.;
 	maxDemand = 0.;
 
@@ -32,8 +65,16 @@ Params::Params(
 	// check if valid coordinates are provided
 	areCoordinatesProvided = (demands.size() == x_coords.size()) && (demands.size() == y_coords.size());
 
-	cli = std::vector<Client>(nbClients + 1);
-	for (int i = 0; i <= nbClients; i++)
+	// origin of the polar angles: the depot, or the barycentre of the depots
+	originX = 0.; originY = 0.;
+	if (areCoordinatesProvided)
+	{
+		for (int d = 0; d < nbDepots; d++) { originX += x_coords[depotNode[d]]; originY += y_coords[depotNode[d]]; }
+		originX /= nbDepots; originY /= nbDepots;
+	}
+
+	cli = std::vector<Client>(nbNodes);
+	for (int i = 0; i < nbNodes; i++)
 	{
 		// If useSwapStar==false, x_coords and y_coords may be empty.
 		if (ap.useSwapStar == 1 && areCoordinatesProvided)
@@ -41,7 +82,7 @@ Params::Params(
 			cli[i].coordX = x_coords[i];
 			cli[i].coordY = y_coords[i];
 			cli[i].polarAngle = CircleSector::positive_mod(
-				32768. * atan2(cli[i].coordY - cli[0].coordY, cli[i].coordX - cli[0].coordX) / PI);
+				32768. * atan2(cli[i].coordY - originY, cli[i].coordX - originX) / PI);
 		}
 		else
 		{
@@ -50,8 +91,9 @@ Params::Params(
 			cli[i].polarAngle = 0.0;
 		}
 
-		cli[i].serviceDuration = service_time[i];
-		cli[i].demand = demands[i];
+		bool isDepotNode = (i == 0 || i > nbClients);
+		cli[i].serviceDuration = isDepotNode ? 0. : service_time[i];
+		cli[i].demand = isDepotNode ? 0. : demands[i];
 		if (cli[i].demand > maxDemand) maxDemand = cli[i].demand;
 		totalDemand += cli[i].demand;
 	}
@@ -59,23 +101,26 @@ Params::Params(
 	if (verbose && ap.useSwapStar == 1 && !areCoordinatesProvided)
 		std::cout << "----- NO COORDINATES HAVE BEEN PROVIDED, SWAP* NEIGHBORHOOD WILL BE DEACTIVATED BY DEFAULT" << std::endl;
 
-	// Default initialization if the number of vehicles has not been provided by the user
-	if (nbVehicles == INT_MAX)
+	// Fleet: route slots per depot. Default initialization if the number of vehicles has not been provided by the user
+	int defaultFleet = (int)std::ceil(1.3*totalDemand/vehicleCapacity) + 3;  // Safety margin: 30% + 3 more vehicles than the trivial bin packing LB
+	fleetPerDepot = std::vector<int>(nbDepots);
+	nbVehicles = 0;
+	for (int d = 0; d < nbDepots; d++)
 	{
-		nbVehicles = (int)std::ceil(1.3*totalDemand/vehicleCapacity) + 3;  // Safety margin: 30% + 3 more vehicles than the trivial bin packing LB
-		if (verbose) 
-			std::cout << "----- FLEET SIZE WAS NOT SPECIFIED: DEFAULT INITIALIZATION TO " << nbVehicles << " VEHICLES" << std::endl;
+		fleetPerDepot[d] = (fleet[d] == INT_MAX) ? defaultFleet : fleet[d];
+		if (fleetPerDepot[d] < 0) throw std::string("Negative fleet size");
+		nbVehicles += fleetPerDepot[d];
 	}
-	else
-	{
-		if (verbose)
-			std::cout << "----- FLEET SIZE SPECIFIED: SET TO " << nbVehicles << " VEHICLES" << std::endl;
-	}
+	routeDepot = std::vector<int>(nbVehicles);
+	for (int d = 0, r = 0; d < nbDepots; d++)
+		for (int k = 0; k < fleetPerDepot[d]; k++) routeDepot[r++] = d;
+	if (verbose)
+		std::cout << "----- FLEET SIZE: " << nbVehicles << " VEHICLES AT " << nbDepots << " DEPOT(S)" << std::endl;
 
 	// Calculation of the maximum distance
 	maxDist = 0.;
-	for (int i = 0; i <= nbClients; i++)
-		for (int j = 0; j <= nbClients; j++)
+	for (int i = 0; i < nbNodes; i++)
+		for (int j = 0; j < nbNodes; j++)
 			if (timeCost[i][j] > maxDist) maxDist = timeCost[i][j];
 
 	// Calculation of the correlated vertices for each customer (for the granular restriction)
@@ -119,5 +164,3 @@ Params::Params(
 	if (verbose)
 		std::cout << "----- INSTANCE SUCCESSFULLY LOADED WITH " << nbClients << " CLIENTS AND " << nbVehicles << " VEHICLES" << std::endl;
 }
-
-

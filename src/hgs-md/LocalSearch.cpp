@@ -58,15 +58,21 @@ void LocalSearch::run(Individual & indiv, double penaltyCapacityLS, double penal
 			}
 
 			/* MOVES INVOLVING AN EMPTY ROUTE -- NOT TESTED IN THE FIRST LOOP TO AVOID INCREASING TOO MUCH THE FLEET SIZE */
+			// HGS-MD: one empty route per depot (with one depot: the first empty route, as in HGS-CVRP)
 			if (loopID > 0 && !emptyRoutes.empty())
 			{
-				nodeV = routes[*emptyRoutes.begin()].depot;
-				setLocalVariablesRouteU();
-				setLocalVariablesRouteV();
-				if (move1()) continue; // RELOCATE
-				if (move2()) continue; // RELOCATE
-				if (move3()) continue; // RELOCATE
-				if (move9()) continue; // 2-OPT*
+				int lastDepot = -1;
+				bool moved = false;
+				for (int er : emptyRoutes)                 // slots are grouped by depot, so the set visits the depots in order
+				{
+					if (params.routeDepot[er] == lastDepot) continue;
+					lastDepot = params.routeDepot[er];
+					nodeV = routes[er].depot;
+					setLocalVariablesRouteU();
+					setLocalVariablesRouteV();
+					if (move1() || move2() || move3() || move9()) { moved = true; break; } // RELOCATE, 2-OPT*
+				}
+				if (moved) continue;
 			}
 		}
 
@@ -342,6 +348,9 @@ bool LocalSearch::move7()
 
 bool LocalSearch::move8()
 {
+	// HGS-MD: 2-opt* exchanges route ends, which is only valid between routes of the same depot
+	if (routeU->depot->cour != routeV->depot->cour) return false;
+
 	double cost = params.timeCost[nodeUIndex][nodeVIndex] + params.timeCost[nodeXIndex][nodeYIndex] - params.timeCost[nodeUIndex][nodeXIndex] - params.timeCost[nodeVIndex][nodeYIndex]
 		+ nodeV->cumulatedReversalDistance + routeU->reversalDistance - nodeX->cumulatedReversalDistance
 		- routeU->penalty - routeV->penalty;
@@ -422,6 +431,9 @@ bool LocalSearch::move8()
 
 bool LocalSearch::move9()
 {
+	// HGS-MD: 2-opt* exchanges route ends, which is only valid between routes of the same depot
+	if (routeU->depot->cour != routeV->depot->cour) return false;
+
 	double cost = params.timeCost[nodeUIndex][nodeYIndex] + params.timeCost[nodeVIndex][nodeXIndex] - params.timeCost[nodeUIndex][nodeXIndex] - params.timeCost[nodeVIndex][nodeYIndex]
 		        - routeU->penalty - routeV->penalty;
 
@@ -614,7 +626,7 @@ void LocalSearch::preprocessInsertions(Route * R1, Route * R2)
 		{
 			bestInsertClient[R2->cour][U->cour].reset();
 			bestInsertClient[R2->cour][U->cour].whenLastCalculated = nbMoves;
-			bestInsertClient[R2->cour][U->cour].bestCost[0] = params.timeCost[0][U->cour] + params.timeCost[U->cour][R2->depot->next->cour] - params.timeCost[0][R2->depot->next->cour];
+			bestInsertClient[R2->cour][U->cour].bestCost[0] = params.timeCost[R2->depot->cour][U->cour] + params.timeCost[U->cour][R2->depot->next->cour] - params.timeCost[R2->depot->cour][R2->depot->next->cour];
 			bestInsertClient[R2->cour][U->cour].bestLocation[0] = R2->depot;
 			for (Node * V = R2->depot->next; !V->isDepot; V = V->next)
 			{
@@ -711,7 +723,7 @@ void LocalSearch::updateRouteData(Route * myRoute)
 	}
 	else
 	{
-		myRoute->polarAngleBarycenter = atan2(cumulatedY/(double)myRoute->nbCustomers - params.cli[0].coordY, cumulatedX/(double)myRoute->nbCustomers - params.cli[0].coordX);
+		myRoute->polarAngleBarycenter = atan2(cumulatedY/(double)myRoute->nbCustomers - params.originY, cumulatedX/(double)myRoute->nbCustomers - params.originX);
 		emptyRoutes.erase(myRoute->cour);
 	}
 }
@@ -766,6 +778,28 @@ void LocalSearch::exportIndividual(Individual & indiv)
 		routePolarAngles.push_back(std::pair <double, int>(routes[r].polarAngleBarycenter, r));
 	std::sort(routePolarAngles.begin(), routePolarAngles.end()); // empty routes have a polar angle of 1.e30, and therefore will always appear at the end
 
+	if (params.nbDepots > 1)
+	{
+		// HGS-MD: route slot r stays at its depot; the giant tour lists the routes depot by depot, by polar angle
+		std::vector < std::pair <std::pair <int, double>, int> > order;
+		for (int r = 0; r < params.nbVehicles; r++)
+			order.push_back(std::make_pair(std::make_pair(params.routeDepot[r], routes[r].polarAngleBarycenter), r));
+		std::sort(order.begin(), order.end());
+		int pos = 0;
+		for (auto & o : order)
+		{
+			int r = o.second;
+			indiv.chromR[r].clear();
+			for (Node * node = depots[r].next; !node->isDepot; node = node->next)
+			{
+				indiv.chromT[pos++] = node->cour;
+				indiv.chromR[r].push_back(node->cour);
+			}
+		}
+		indiv.evaluateCompleteCost(params);
+		return;
+	}
+
 	int pos = 0;
 	for (int r = 0; r < params.nbVehicles; r++)
 	{
@@ -800,10 +834,10 @@ LocalSearch::LocalSearch(Params & params) : params (params)
 	{
 		routes[i].cour = i;
 		routes[i].depot = &depots[i];
-		depots[i].cour = 0;
+		depots[i].cour = params.depotNode[params.routeDepot[i]];   // HGS-MD: the depot of route slot i (0 with one depot)
 		depots[i].isDepot = true;
 		depots[i].route = &routes[i];
-		depotsEnd[i].cour = 0;
+		depotsEnd[i].cour = params.depotNode[params.routeDepot[i]];
 		depotsEnd[i].isDepot = true;
 		depotsEnd[i].route = &routes[i];
 	}

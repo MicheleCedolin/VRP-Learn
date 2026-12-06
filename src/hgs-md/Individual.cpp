@@ -7,7 +7,8 @@ void Individual::evaluateCompleteCost(const Params & params)
 	{
 		if (!chromR[r].empty())
 		{
-			double distance = params.timeCost[0][chromR[r][0]];
+			int depot = params.depotNode[params.routeDepot[r]];   // HGS-MD: the depot of route slot r
+			double distance = params.timeCost[depot][chromR[r][0]];
 			double load = params.cli[chromR[r][0]].demand;
 			double service = params.cli[chromR[r][0]].serviceDuration;
 			predecessors[chromR[r][0]] = 0;
@@ -20,7 +21,7 @@ void Individual::evaluateCompleteCost(const Params & params)
 				successors[chromR[r][i-1]] = chromR[r][i];
 			}
 			successors[chromR[r][chromR[r].size()-1]] = 0;
-			distance += params.timeCost[chromR[r][chromR[r].size()-1]][0];
+			distance += params.timeCost[chromR[r][chromR[r].size()-1]][depot];
 			eval.distance += distance;
 			eval.nbRoutes++;
 			if (load > params.vehicleCapacity) eval.capacityExcess += load - params.vehicleCapacity;

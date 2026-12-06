@@ -82,6 +82,15 @@ public:
 	std::vector< std::vector< int > > correlatedVertices;	// Neighborhood restrictions: For each client, list of nearby customers
 	bool areCoordinatesProvided;                            // Check if valid coordinates are provided
 
+	/* MULTI-DEPOT EXTENSION (HGS-MD, VRP-Learn): node 0 is depot 0, nodes 1..nbClients are the clients and nodes
+	 * nbClients+1 .. nbClients+nbDepots-1 are depots 1..nbDepots-1.  Route slot r belongs to depot routeDepot[r]
+	 * (contiguous blocks, fleetPerDepot[d] slots for depot d).  With nbDepots == 1 everything is as in HGS-CVRP. */
+	int nbDepots;											// Number of depots
+	std::vector<int> depotNode;								// Node index of each depot
+	std::vector<int> routeDepot;							// Depot of each route slot
+	std::vector<int> fleetPerDepot;							// Number of route slots of each depot
+	double originX, originY;								// Origin of the polar angles (depot 0, or the barycentre of the depots)
+
 	// Initialization from a given data set
 	Params(const std::vector<double>& x_coords,
 		const std::vector<double>& y_coords,
@@ -94,6 +103,24 @@ public:
 		bool isDurationConstraint,
 		bool verbose,
 		const AlgorithmParameters& ap);
+
+	// Multi-depot initialization (HGS-MD): vectors over the nodes 0..nbClients+nbDepots-1 (see above),
+	// fleet: number of vehicles of each depot (INT_MAX = not limited)
+	Params(const std::vector<double>& x_coords,
+		const std::vector<double>& y_coords,
+		const std::vector<std::vector<double>>& dist_mtx,
+		const std::vector<double>& service_time,
+		const std::vector<double>& demands,
+		double vehicleCapacity,
+		double durationLimit,
+		const std::vector<int>& fleet,
+		bool isDurationConstraint,
+		bool verbose,
+		const AlgorithmParameters& ap);
+
+private:
+	void init(const std::vector<double>& x_coords, const std::vector<double>& y_coords, const std::vector<double>& service_time,
+		const std::vector<double>& demands, int nbClientsIn, const std::vector<int>& fleet);
 };
 #endif
 

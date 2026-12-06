@@ -2,6 +2,14 @@
 
 void Split::generalSplit(Individual & indiv, int nbMaxVehicles)
 {
+	// HGS-MD: several depots -> Split with a depot choice per route (splitMD below)
+	if (params.nbDepots > 1)
+	{
+		splitMD(indiv);
+		indiv.evaluateCompleteCost(params);
+		return;
+	}
+
 	// Do not apply Split with fewer vehicles than the trivial (LP) bin packing bound
 	maxVehicles = std::max<int>(nbMaxVehicles, std::ceil(params.totalDemand/params.vehicleCapacity));
 
@@ -209,8 +217,133 @@ int Split::splitLF(Individual & indiv)
 	return (end == 0);
 }
 
+/* HGS-MD (VRP-Learn): Split of a giant tour into routes when there are several depots.
+ * Each route (segment i+1..j of the tour) is served from the depot that makes it cheapest, as in the route-first
+ * cluster-second Split of Prins (2004) with the depot choice of Vidal et al. (2012) and of Prins's multi-depot Split.
+ * Load and duration excess are priced with the current penalties (as in HGS-CVRP).  The number of routes is first
+ * unbounded; if it exceeds the fleet, the Bellman recursion is repeated with a bound on the number of routes.
+ * The routes are then placed in the slots of their depots; a depot without free slots hands its cheapest-to-move
+ * routes to the depots that still have slots (greedy, smallest cost increase first).  The local search repairs the rest. */
+double Split::segmentCost(int i, int j, double load, double distance, double serviceDuration, int & bestDepot) const
+{
+	int first = chromNode[i + 1], last = chromNode[j];
+	double best = 1.e30;
+	for (int d = 0; d < params.nbDepots; d++)
+	{
+		int dn = params.depotNode[d];
+		double dist = params.timeCost[dn][first] + distance + params.timeCost[last][dn];
+		double cost = dist + params.penaltyCapacity * std::max<double>(load - params.vehicleCapacity, 0.);
+		if (params.isDurationConstraint) cost += params.penaltyDuration * std::max<double>(dist + serviceDuration - params.durationLimit, 0.);
+		if (cost < best) { best = cost; bestDepot = d; }
+	}
+	return best;
+}
+
+void Split::splitMD(Individual & indiv)
+{
+	int n = params.nbClients;
+	for (int i = 1; i <= n; i++) chromNode[i] = indiv.chromT[i - 1];
+
+	// 1. Bellman over the giant tour, number of routes not bounded
+	std::vector<double> pot(n + 1, 1.e30);
+	std::vector<int> pr(n + 1, 0), prDepot(n + 1, 0);
+	pot[0] = 0.;
+	for (int i = 0; i < n; i++)
+	{
+		double load = 0., distance = 0., service = 0.;
+		for (int j = i + 1; j <= n && load <= 1.5 * params.vehicleCapacity; j++)
+		{
+			load += params.cli[chromNode[j]].demand;
+			service += params.cli[chromNode[j]].serviceDuration;
+			if (j > i + 1) distance += params.timeCost[chromNode[j - 1]][chromNode[j]];
+			int dep = 0;
+			double cost = segmentCost(i, j, load, distance, service, dep);
+			if (pot[i] + cost < pot[j]) { pot[j] = pot[i] + cost; pr[j] = i; prDepot[j] = dep; }
+		}
+	}
+	if (pot[n] > 1.e29) throw std::string("ERROR : no Split solution has been propagated until the last node");
+
+	std::vector<std::pair<int, int> > segs;      // (begin index in the tour, end index), routes in reverse order
+	std::vector<int> segDepot;
+	for (int end = n; end > 0; end = pr[end]) { segs.push_back(std::make_pair(pr[end], end)); segDepot.push_back(prDepot[end]); }
+
+	// 2. Too many routes for the fleet: Bellman with at most K routes (load of a route cut off at 1.5 Q as in HGS-CVRP's
+	//    splitLF; without the cut-off if no split with K routes exists under it)
+	int K = params.nbVehicles;
+	if ((int)segs.size() > K)
+	{
+		std::vector<std::vector<double> > potK(K + 1, std::vector<double>(n + 1, 1.e30));
+		std::vector<std::vector<int> > prK(K + 1, std::vector<int>(n + 1, 0)), prDepK(K + 1, std::vector<int>(n + 1, 0));
+		int bestK = -1;
+		for (int pass = 0; pass < 2 && bestK < 0; pass++)
+		{
+			double maxLoad = (pass == 0) ? 1.5 * params.vehicleCapacity : 1.e30;
+			for (int k = 0; k <= K; k++) std::fill(potK[k].begin(), potK[k].end(), 1.e30);
+			potK[0][0] = 0.;
+			for (int k = 0; k < K; k++)
+				for (int i = k; i < n; i++)
+				{
+					if (potK[k][i] > 1.e29) continue;
+					double load = 0., distance = 0., service = 0.;
+					for (int j = i + 1; j <= n && load <= maxLoad; j++)
+					{
+						load += params.cli[chromNode[j]].demand;
+						service += params.cli[chromNode[j]].serviceDuration;
+						if (j > i + 1) distance += params.timeCost[chromNode[j - 1]][chromNode[j]];
+						int dep = 0;
+						double cost = segmentCost(i, j, load, distance, service, dep);
+						if (potK[k][i] + cost < potK[k + 1][j]) { potK[k + 1][j] = potK[k][i] + cost; prK[k + 1][j] = i; prDepK[k + 1][j] = dep; }
+					}
+				}
+			double bestC = 1.e30;
+			for (int k = 1; k <= K; k++) if (potK[k][n] < bestC) { bestC = potK[k][n]; bestK = k; }
+		}
+		if (bestK < 0) throw std::string("ERROR : no Split solution with the available fleet");
+		segs.clear(); segDepot.clear();
+		for (int k = bestK, end = n; k > 0; k--) { int b = prK[k][end]; segs.push_back(std::make_pair(b, end)); segDepot.push_back(prDepK[k][end]); end = b; }
+	}
+
+	// 3. Place the routes in the slots of their depots
+	int R = (int)segs.size();
+	std::vector<int> used(params.nbDepots, 0);
+	for (int r = 0; r < R; r++) used[segDepot[r]]++;
+	auto endCost = [&](int r, int d) {
+		int dn = params.depotNode[d];
+		return params.timeCost[dn][chromNode[segs[r].first + 1]] + params.timeCost[chromNode[segs[r].second]][dn];
+	};
+	while (true)
+	{
+		int over = -1;
+		for (int d = 0; d < params.nbDepots; d++) if (used[d] > params.fleetPerDepot[d]) { over = d; break; }
+		if (over < 0) break;
+		int bestR = -1, bestD = -1; double bestDelta = 1.e30;
+		for (int r = 0; r < R; r++)
+		{
+			if (segDepot[r] != over) continue;
+			for (int d = 0; d < params.nbDepots; d++)
+				if (used[d] < params.fleetPerDepot[d])
+				{
+					double delta = endCost(r, d) - endCost(r, over);
+					if (delta < bestDelta) { bestDelta = delta; bestR = r; bestD = d; }
+				}
+		}
+		if (bestR < 0) throw std::string("ERROR : more routes than vehicles in Split");
+		segDepot[bestR] = bestD; used[over]--; used[bestD]++;
+	}
+
+	for (int r = 0; r < params.nbVehicles; r++) indiv.chromR[r].clear();
+	std::vector<int> nextSlot(params.nbDepots, 0);
+	for (int d = 1; d < params.nbDepots; d++) nextSlot[d] = nextSlot[d - 1] + params.fleetPerDepot[d - 1];
+	for (int r = R - 1; r >= 0; r--)                 // tour order
+	{
+		int slot = nextSlot[segDepot[r]]++;
+		for (int ii = segs[r].first; ii < segs[r].second; ii++) indiv.chromR[slot].push_back(indiv.chromT[ii]);
+	}
+}
+
 Split::Split(const Params & params): params(params)
 {
+	chromNode = std::vector <int>(params.nbClients + 1, 0);
 	// Structures of the linear Split
 	cliSplit = std::vector <ClientSplit>(params.nbClients + 1);
 	sumDistance = std::vector <double>(params.nbClients + 1,0.);
