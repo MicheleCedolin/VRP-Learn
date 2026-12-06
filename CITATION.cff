@@ -5,6 +5,7 @@ type: software
 authors:
   - family-names: Cedolin
     given-names: Michele
+    orcid: "https://orcid.org/0000-0003-2397-0010"
 abstract: >-
   VRP-Learn is a free web application for the capacitated vehicle routing problem with one depot (CVRP) or several
   depots (MDVRP) that runs entirely in the browser, with nothing to install and nothing uploaded. The Solver offers
