@@ -15,8 +15,8 @@
  */
 'use strict';
 // @@PRECACHE-BEGIN
-const VERSION = '1.6.0';
-const BUILD = '361fa2fafc22';
+const VERSION = '1.0.0';
+const BUILD = '284d22629e9b';
 const FILES = [
   "assets/anim.js",
   "assets/catalogue.js",
@@ -27,6 +27,15 @@ const FILES = [
   "assets/explorers.js",
   "assets/favicon.svg",
   "assets/figures.js",
+  "assets/hgs-ref.js",
+  "assets/hgs-ui.js",
+  "assets/hgs-worker.js",
+  "assets/hgs/LICENSE",
+  "assets/hgs/VERSION.txt",
+  "assets/hgs/hgs.js",
+  "assets/hgs/hgs.wasm",
+  "assets/hgs/hgsmd.js",
+  "assets/hgs/hgsmd.wasm",
   "assets/highs/LICENSE",
   "assets/highs/highs.js",
   "assets/highs/highs.wasm",
