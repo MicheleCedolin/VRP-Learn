@@ -197,6 +197,25 @@
           <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button></div>
           <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>. The runs CSV also records the instance, the time target, the starting solution, the operators, <i>k</i>, the parameter set and the app version, so a result can be traced back to its settings.</p>
         </section>
+        <section class="card adv" id="hgsCard">
+          <h2>HGS solver <span class="small">(hybrid genetic search, in your browser)</span></h2>
+          <p class="small">Runs a state-of-the-art metaheuristic on the loaded instance as a point of comparison for the methods above; it is not one of them and is not in the runs table or the ranking. <b>Single depot:</b> <i>HGS-CVRP</i> of Vidal (2022), the open-source reference code (MIT licence), compiled unchanged to WebAssembly. <b>Several depots:</b> <i>HGS-MD</i>, our multi-depot extension of the HGS-CVRP code (each route takes its cheapest depot in the split, routes are tied to the vehicles of a depot, depot-aware moves); it follows the idea of Vidal et al. (2012) but is an implementation of this project, not their code. Both handle capacity, route-duration limits and service times, and use the same distances as the rest of the page (<a href="learn.html#hgs">how it works and references</a>). Nothing is uploaded.</p>
+          <div class="row">
+            <div><label for="hgSecs">Time limit (s)</label><input id="hgSecs" type="number" min="1" max="3600" value="30"></div>
+            <div><label for="hgSeed">Seed</label><input id="hgSeed" type="number" min="0" max="2147483647" value="1"></div>
+            <div><label for="hgFleet">Vehicles per depot <span class="small">(at most)</span></label><input id="hgFleet" type="number" min="1" placeholder="as in the instance"></div>
+          </div>
+          <div class="btns"><button id="hgRun" type="button" disabled>Run HGS</button><button id="hgStop" type="button" class="secondary" disabled>Stop</button></div>
+          <p class="status" id="hgStatus" role="status" aria-live="polite"></p>
+          <div class="kpis">
+            <div class="kpi"><b id="hgCost">–</b><span id="hgCostLbl">best solution</span></div>
+            <div class="kpi"><b id="hgBks">–</b><span id="hgBksLbl">gap to the best-known value</span></div>
+            <div class="kpi"><b id="hgHeur">–</b><span id="hgHeurLbl">best heuristic run vs HGS</span></div>
+          </div>
+          <canvas id="hgConv" width="900" height="320" role="img" aria-label="Best cost of the HGS run over time"></canvas>
+          <canvas id="hgMap" width="900" height="640" role="img" aria-label="Routes of the HGS solution" hidden></canvas>
+          <div class="btns"><button id="hgDlSol" type="button" class="secondary" disabled>Download solution</button></div>
+        </section>
         <section class="card adv" id="exactCard">
           <h2>Exact solution <span class="small">(mixed-integer model, solved with HiGHS in your browser)</span></h2>
           <p class="small">Solves the loaded instance with an exact method and proves how far a solution can be from the optimum. Small instances (up to about 30 customers) are usually solved to proven optimality within a minute; for larger ones the solver stops at the time limit with the best solution, a lower bound and the gap between them. <i>Lower bound only</i> works up to 400 customers. The model is a two-index vehicle-flow formulation with single-commodity flow constraints, strengthened with rounded capacity cuts (<a href="learn.html#exact-model">model and references</a>). Route-duration limits are not modelled. Nothing is uploaded.</p>
@@ -225,9 +244,9 @@
       </div>
     </div>
   </div>
-  <p class="small">The solver is an educational implementation that runs in your browser. Methods marked as tuned use parameters tuned with irace, the others the values of the cited papers (see the method catalogue in the <a href="learn.html#method-catalogue">Learn</a> tab); for large instances or benchmark-quality results use HGS-CVRP, PyVRP or FILO. Best-known values are shown only where we could check them against a published table.</p>
+  <p class="small">The solver is an educational implementation that runs in your browser. Methods marked as tuned use parameters tuned with irace, the others the values of the cited papers (see the method catalogue in the <a href="learn.html#method-catalogue">Learn</a> tab); for benchmark-quality results use the HGS card above (Expert mode) or HGS-CVRP, PyVRP or FILO on your computer. Best-known values are shown only where we could check them against a published table.</p>
 </main>
-<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.6.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
+<footer id="cite"><b>How to cite.</b> Cedolin, M. (2026). <i>VRP-Learn: a browser solver and learning guide for the vehicle routing problem</i> (version <span class="appver">1.0.0</span>) [Software]. <a href="https://github.com/MicheleCedolin/VRP-Learn">github.com/MicheleCedolin/VRP-Learn</a> (<a href="https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff">CITATION.cff</a>). The accompanying computational study, which compares the 19 study methods on 167 CVRP and MDVRP benchmark instances, is in preparation; this page will link it when it is available. MIT licence; educational implementation, see the README for scope and limitations.</footer>
 <script src="assets/instances.js"></script>
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
@@ -235,6 +254,8 @@
 <script src="assets/solver.js"></script>
 <script src="assets/exact.js"></script>
 <script src="assets/exact-ui.js"></script>
+<script src="assets/hgs-ref.js"></script>
+<script src="assets/hgs-ui.js"></script>
 <script src="assets/ui.js"></script>
 <script src="assets/pwa.js"></script>
 </body>

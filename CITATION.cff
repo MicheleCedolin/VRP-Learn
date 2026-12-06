@@ -5,15 +5,53 @@ type: software
 authors:
   - family-names: Cedolin
     given-names: Michele
+    orcid: "https://orcid.org/0000-0003-2397-0010"
+abstract: >-
+  VRP-Learn is a free web application for the capacitated vehicle routing problem with one depot (CVRP) or several
+  depots (MDVRP) that runs entirely in the browser, with nothing to install and nothing uploaded. The Solver offers
+  31 search methods (the 19 methods of the accompanying computational study, 11 compact teaching variants and a
+  random-search control) with an equal-time comparison of several methods, an exact mixed-integer solver (HiGHS,
+  WebAssembly) for small instances and lower bounds, and an HGS card: the reference code HGS-CVRP (Vidal, 2022)
+  compiled unchanged to WebAssembly for single-depot instances and HGS-MD, a multi-depot extension of it written for
+  this software. The Learn guide explains the models, variants, construction heuristics, local-search operators and
+  benchmark sets with animations and referenced sources. 179 benchmark instances (X, CMT, Golden, Cordeau and small
+  A/E/P sets) are bundled; the site also works offline as an installable app.
 repository-code: "https://github.com/MicheleCedolin/VRP-Learn"
-url: "https://michelecedolin.github.io/VRP-Learn/"
+url: "https://michelecedolin.com/VRP-Learn/"
 license: MIT
-version: 1.6.0
-date-released: 2026-12-05
+version: 1.0.0
+date-released: 2026-12-07
 keywords:
   - vehicle routing problem
   - CVRP
   - MDVRP
   - metaheuristics
   - local search
+  - hybrid genetic search
   - education
+references:
+  - type: software
+    title: "HGS-CVRP: A modern implementation of the Hybrid Genetic Search for the CVRP"
+    authors:
+      - family-names: Vidal
+        given-names: Thibaut
+    repository-code: "https://github.com/vidalt/HGS-CVRP"
+    license: MIT
+    commit: 1a927955cd2861a29d978f0d359d6e647db9319c
+  - type: article
+    title: "Hybrid genetic search for the CVRP: Open-source implementation and SWAP* neighborhood"
+    authors:
+      - family-names: Vidal
+        given-names: Thibaut
+    journal: "Computers & Operations Research"
+    volume: 140
+    start: 105643
+    year: 2022
+    doi: 10.1016/j.cor.2021.105643
+  - type: software
+    title: "VRP-Learn-core: C++ implementation of the methods of the computational study"
+    authors:
+      - family-names: Cedolin
+        given-names: Michele
+    repository-code: "https://github.com/MicheleCedolin/VRP-Learn-core"
+    version: 1.0.0

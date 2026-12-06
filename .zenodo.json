@@ -1,0 +1,18 @@
+{
+  "upload_type": "software",
+  "title": "VRP-Learn: a browser solver and learning guide for the vehicle routing problem",
+  "creators": [
+    { "name": "Cedolin, Michele", "orcid": "0000-0003-2397-0010" }
+  ],
+  "description": "<p>VRP-Learn is a free web application for the capacitated vehicle routing problem with one depot (CVRP) or several depots (MDVRP) that runs entirely in the browser, with nothing to install and nothing uploaded. The Solver offers 31 search methods (the 19 methods of the accompanying computational study, 11 compact teaching variants and a random-search control) with an equal-time comparison of several methods, an exact mixed-integer solver (HiGHS, WebAssembly) for small instances and lower bounds, and an HGS card: the reference code HGS-CVRP (Vidal, 2022) compiled unchanged to WebAssembly for single-depot instances and HGS-MD, a multi-depot extension of it written for this software. The Learn guide explains the models, variants, construction heuristics, local-search operators and benchmark sets with animations and referenced sources. The site also works offline as an installable app.</p><p>Live version: <a href=\"https://michelecedolin.com/VRP-Learn/\">michelecedolin.com/VRP-Learn</a>. The C++ code of the computational study is in VRP-Learn-core.</p>",
+  "license": "MIT",
+  "notes": "Code and text: MIT licence. Bundled third-party code keeps its licence: HGS-CVRP (MIT, Thibaut Vidal), HiGHS and highs-js (MIT), KaTeX (MIT). The bundled benchmark instances in docs/data/ are unmodified copies and keep their original licences (X, CMT and Golden sets from the HGS-CVRP repository: MIT; Cordeau MDVRP instances from STOM-Group/MDVRP-Instances: GPL-2.0; small A, E and P instances from VROOM-Project/vroom-scripts: BSD-2-Clause); see docs/data/SOURCES.txt.",
+  "keywords": ["vehicle routing problem", "CVRP", "MDVRP", "metaheuristics", "local search", "hybrid genetic search", "WebAssembly", "education"],
+  "related_identifiers": [
+    { "identifier": "https://github.com/MicheleCedolin/VRP-Learn-core", "relation": "isSupplementedBy", "resource_type": "software" },
+    { "identifier": "https://github.com/vidalt/HGS-CVRP", "relation": "requires", "resource_type": "software" },
+    { "identifier": "10.1016/j.cor.2021.105643", "relation": "references", "scheme": "doi", "resource_type": "publication-article" },
+    { "identifier": "10.1287/opre.1120.1048", "relation": "references", "scheme": "doi", "resource_type": "publication-article" },
+    { "identifier": "https://michelecedolin.com/VRP-Learn/", "relation": "isDocumentedBy", "resource_type": "other" }
+  ]
+}

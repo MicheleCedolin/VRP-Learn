@@ -16,6 +16,15 @@ VRP-Learn is a free web application for the capacitated vehicle routing problem 
 
 **Simple** mode shows only these steps. **Expert** mode adds 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), an equal-time comparison of several methods, seeds, iteration budgets and local-search operators.
 
+### HGS solver (state-of-the-art reference)
+
+In Expert mode the card **HGS solver** runs a hybrid genetic search on the loaded instance inside the browser, as a point of comparison for the methods above (it is not one of them and is not added to the runs table or the ranking):
+
+* **One depot: HGS-CVRP**, the open-source reference code of Vidal (2022), *Computers & Operations Research* 140:105643 ([github.com/vidalt/HGS-CVRP](https://github.com/vidalt/HGS-CVRP), MIT licence), compiled **unchanged** to WebAssembly with its default parameters.
+* **Several depots: HGS-MD**, our multi-depot extension of the HGS-CVRP code (`src/hgs-md/`): each route takes its cheapest depot in the split, routes belong to the vehicles of a depot, 2-opt* stays within a depot. It follows the idea of Vidal et al. (2012), *Operations Research* 60(3):611–624, whose code is not public, but it is an implementation of this project; report its values as results of VRP-Learn, not of that paper.
+
+Both handle capacity, route-duration limits, service times and a fixed fleet per depot, and use the page's own distance matrix. Give a time limit and a seed; the downloaded solution file records both. Validation ([`validation/hgs-20261206/`](validation/hgs-20261206/)): the WebAssembly build of HGS-CVRP runs at 0.84 times the iteration speed of the native code; HGS-MD reaches the best values reported by Vidal et al. (2012) on 29 of the 33 Cordeau instances, with a mean gap of 0.02 % over all runs.
+
 ### Exact solution
 
 In Expert mode the card **Exact solution** solves a mixed-integer model of the loaded instance with [HiGHS](https://highs.dev), compiled to WebAssembly ([highs-js](https://github.com/lovasoa/highs-js)), inside the browser. It shows the best solution, a lower bound and the gap. Small instances (up to about 30 customers, for example the bundled A, E and P examples) are usually solved to proven optimality within a minute. *Lower bound only* gives an LP bound strengthened with rounded capacity cuts for up to 400 customers, which also measures how far a heuristic run can be from the optimum. The model is a two-index vehicle-flow formulation with single-commodity flow constraints, with arcs per depot when there are several depots. Route-duration limits are not modelled. The Learn guide gives the model and its references.
@@ -51,7 +60,7 @@ The mathematical models (CVRP and MDVRP), the family of variants, what changes w
 
 ## Scope and limits
 
-The solver is an educational implementation. It is written from the cited papers. Eleven methods have two variants: a compact teaching variant and the upgraded variant used in the accompanying study (suffix -f, for example `ils-f`, the iterated local search ILS-RVND). The study compares 19 methods: the 11 upgraded variants and the 8 methods that have one variant only (sisr, ta, rtr, grasp, msls, lns, aco, pso). The random-key random search (rkrs) is a control that the Solver keeps for teaching. Each method runs with the parameter set it had in the study: the values tuned with irace (López-Ibáñez et al., 2016) on the reference C++ implementation where they were better on test instances, the values of the cited papers otherwise; the method catalogue of the Learn guide marks the tuned ones. It does not aim to reproduce published results; for large instances or benchmark-quality solutions use a specialised solver such as HGS-CVRP, PyVRP or FILO (links in the Learn guide). Best-known values are shown only where they could be checked against a published table.
+The solver is an educational implementation. It is written from the cited papers. Eleven methods have two variants: a compact teaching variant and the upgraded variant used in the accompanying study (suffix -f, for example `ils-f`, the iterated local search ILS-RVND). The study compares 19 methods: the 11 upgraded variants and the 8 methods that have one variant only (sisr, ta, rtr, grasp, msls, lns, aco, pso). The random-key random search (rkrs) is a control that the Solver keeps for teaching. Each method runs with the parameter set it had in the study: the values tuned with irace (López-Ibáñez et al., 2016) on the reference C++ implementation where they were better on test instances, the values of the cited papers otherwise; the method catalogue of the Learn guide marks the tuned ones. It does not aim to reproduce published results; for benchmark-quality solutions use the HGS card (Expert mode) or a specialised solver on your computer such as HGS-CVRP, PyVRP or FILO (links in the Learn guide). Best-known values are shown only where they could be checked against a published table.
 
 ## Repository
 
@@ -60,11 +69,15 @@ docs/      the website (GitHub Pages): index.html (Solver), learn.html (Learn), 
            assets/exact.js, exact-worker.js, exact-ui.js: exact solver (models, model and solution files, HiGHS worker, card)
            assets/learn-cards.js: topic cards and tabs of the Learn page; assets/construct-trace.js: step traces for the construction animations
            assets/highs/: HiGHS WebAssembly build (highs-js 1.16.0, MIT licence)
+           assets/hgs-ref.js, hgs-worker.js, hgs-ui.js: HGS card (HGS-CVRP and HGS-MD in a worker)
+           assets/hgs/: WebAssembly builds of HGS-CVRP (unchanged, MIT licence) and HGS-MD (scripts/build_hgs.sh)
+src/hgs-md/  HGS-MD: the multi-depot extension of HGS-CVRP (C++, MIT; the first commit holds the unmodified HGS-CVRP files)
            sw.js, manifest.webmanifest, assets/pwa.js, assets/icons/: installable offline app (service worker, install button)
-tests/     Node tests of the solver engine, the CSV reader, the bundled examples, the reference list and the exact solver
+tests/     Node tests of the solver engine, the CSV reader, the bundled examples, the reference list, the exact solver and the HGS solvers
 scripts/   catalogue_site.mjs  (data/catalogue.tsv -> docs/assets/instances.js)
            render_math.mjs     (TeX source of the models -> typeset formulas in docs/learn.html)
            build_sw.mjs        (precache list and content hash of docs/sw.js; run `npm run sw` after changing docs/)
+           build_hgs.sh        (HGS-CVRP at a pinned commit and src/hgs-md -> docs/assets/hgs/, needs the Emscripten SDK)
            make_offline_zip.sh, offline/  (VRP-Learn-offline.zip: the site, start files and README; built for each release)
 data/      catalogue.tsv  (examples, their sources and best-known values)
 ```
@@ -83,4 +96,4 @@ See [`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button
 
 ## Licence
 
-MIT for the code and the text of this repository ([LICENSE](LICENSE)); the bundled benchmark files keep their own licences as noted above. The formulas are typeset with [KaTeX](https://katex.org) (MIT), whose style sheet and fonts are bundled in `docs/assets/katex/`. The exact solver bundles HiGHS (MIT, [highs.dev](https://highs.dev)) in the WebAssembly build of highs-js (MIT), in `docs/assets/highs/` with its licence.
+MIT for the code and the text of this repository ([LICENSE](LICENSE)); the bundled benchmark files keep their own licences as noted above. The formulas are typeset with [KaTeX](https://katex.org) (MIT), whose style sheet and fonts are bundled in `docs/assets/katex/`. The exact solver bundles HiGHS (MIT, [highs.dev](https://highs.dev)) in the WebAssembly build of highs-js (MIT), in `docs/assets/highs/` with its licence. The HGS card bundles HGS-CVRP (Copyright (c) 2020 Thibaut Vidal, MIT licence) compiled to WebAssembly in `docs/assets/hgs/` with its licence; HGS-MD in `src/hgs-md/` is a modified version of the same code and keeps that copyright notice (`src/hgs-md/LICENSE-HGS-CVRP`) together with the MIT licence of this repository for the changes.

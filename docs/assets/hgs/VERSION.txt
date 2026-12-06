@@ -1,0 +1,2 @@
+HGS-CVRP 1a927955cd2861a29d978f0d359d6e647db9319c
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.3 (6503d1c639b451875dddf2391902505bc7a1f3ce)
