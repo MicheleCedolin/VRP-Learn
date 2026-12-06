@@ -2,6 +2,12 @@
 
 All notable changes to VRP-Learn are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Privacy policy page (`docs/privacy.html`), linked from the footer of the Solver and Learn pages; needed for the Microsoft Store listing.
+- Web app manifest: six screenshots (four wide, two narrow) under `docs/assets/screenshots/`, `orientation`, `dir` and `prefer_related_applications`, as recommended by PWABuilder for store packages.
+
 ## [1.0.0] - 2026-12-07
 
 First public release. Earlier development builds (tagged V1.1.0 to V1.6.0 on GitHub during development) are merged into this release and are not supported versions; the full history remains in the repository.

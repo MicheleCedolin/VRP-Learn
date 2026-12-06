@@ -16,7 +16,7 @@
 'use strict';
 // @@PRECACHE-BEGIN
 const VERSION = '1.0.0';
-const BUILD = 'a8c99fdae649';
+const BUILD = 'b80415b0060b';
 const FILES = [
   "assets/anim.js",
   "assets/catalogue.js",
@@ -71,6 +71,12 @@ const FILES = [
   "assets/preview.png",
   "assets/pwa.js",
   "assets/runstats.js",
+  "assets/screenshots/narrow-learn.webp",
+  "assets/screenshots/narrow-solver.webp",
+  "assets/screenshots/wide-compare.webp",
+  "assets/screenshots/wide-learn.webp",
+  "assets/screenshots/wide-multi-depot.webp",
+  "assets/screenshots/wide-solver.webp",
   "assets/solver.js",
   "assets/style.css",
   "assets/ui.js",
@@ -260,7 +266,8 @@ const FILES = [
   "data/mdvrp/pr10",
   "index.html",
   "learn.html",
-  "manifest.webmanifest"
+  "manifest.webmanifest",
+  "privacy.html"
 ];
 // @@PRECACHE-END
 

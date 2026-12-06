@@ -6,9 +6,11 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#fafaf7",
   "theme_color": "#1f5f8b",
   "lang": "en",
+  "dir": "ltr",
   "categories": ["education", "productivity", "utilities"],
   "icons": [
     { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
@@ -19,5 +21,14 @@
   "shortcuts": [
     { "name": "Solver", "url": "./index.html" },
     { "name": "Learn", "url": "./learn.html" }
+  ],
+  "prefer_related_applications": false,
+  "screenshots": [
+    { "src": "assets/screenshots/wide-solver.webp", "sizes": "1366x768", "type": "image/webp", "form_factor": "wide", "label": "Solver: routes, convergence and run statistics on a 100-customer benchmark instance" },
+    { "src": "assets/screenshots/wide-compare.webp", "sizes": "1366x768", "type": "image/webp", "form_factor": "wide", "label": "Comparing six metaheuristics at equal compute time" },
+    { "src": "assets/screenshots/wide-multi-depot.webp", "sizes": "1366x768", "type": "image/webp", "form_factor": "wide", "label": "Multi-depot routing on a Cordeau benchmark instance" },
+    { "src": "assets/screenshots/wide-learn.webp", "sizes": "1366x768", "type": "image/webp", "form_factor": "wide", "label": "Learn guide: step-by-step animations of the savings and sweep heuristics" },
+    { "src": "assets/screenshots/narrow-solver.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Solver on a phone: multi-depot routes" },
+    { "src": "assets/screenshots/narrow-learn.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Learn guide on a phone" }
   ]
 }

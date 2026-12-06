@@ -22,6 +22,10 @@ const docs = path.join(__dirname, '..', 'docs');
   assert.ok(man.icons.some(i => i.sizes === '192x192') && man.icons.some(i => i.sizes === '512x512'), 'manifest needs 192 and 512 px icons');
   assert.ok(man.icons.some(i => i.purpose === 'maskable'), 'manifest needs a maskable icon');
   for (const i of man.icons) assert.ok(fs.existsSync(path.join(docs, i.src)), 'icon missing: ' + i.src);
+  // store listing (PWABuilder / Microsoft Store): screenshots exist, include a wide one, and are precached; privacy page exists
+  assert.ok((man.screenshots || []).some(s => s.form_factor === 'wide'), 'manifest needs a wide screenshot');
+  for (const s of man.screenshots) { assert.ok(fs.existsSync(path.join(docs, s.src)), 'screenshot missing: ' + s.src); assert.ok(files.includes(s.src), 'screenshot not precached: ' + s.src); }
+  assert.ok(files.includes('privacy.html'), 'privacy.html missing or not precached');
   // pages
   const version = sw.match(/const VERSION = '([^']+)'/)[1];
   for (const p of ['index.html', 'learn.html']) {
