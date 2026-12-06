@@ -1,5 +1,7 @@
 # VRP-Learn
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24905715.svg)](https://doi.org/10.5281/zenodo.24905715) [![Videos DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24902143.svg)](https://doi.org/10.5281/zenodo.24902143)
+
 **Plan vehicle routes in your browser, and learn how the methods work.**
 
 [**Open the Solver**](https://michelecedolin.github.io/VRP-Learn/) · [**Open the Learn guide**](https://michelecedolin.github.io/VRP-Learn/learn.html)
@@ -92,7 +94,11 @@ The example instances in `docs/data/` are unmodified copies of public benchmark 
 
 ## Citing
 
-See [`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button).
+Cedolin, M. (2026). *VRP-Learn: a browser solver and learning guide for the vehicle routing problem* (version 1.0.0) [Software]. Zenodo. https://doi.org/10.5281/zenodo.24905715 (all versions; version 1.0.0: https://doi.org/10.5281/zenodo.24905716).
+
+Video series: Cedolin, M. (2026). *VRP-Learn video series: overview and tutorial videos* [Video]. Zenodo. https://doi.org/10.5281/zenodo.24902143
+
+See also [`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button).
 
 ## Licence
 

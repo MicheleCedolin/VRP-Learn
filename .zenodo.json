@@ -13,6 +13,7 @@
     { "identifier": "https://github.com/vidalt/HGS-CVRP", "relation": "requires", "resource_type": "software" },
     { "identifier": "10.1016/j.cor.2021.105643", "relation": "references", "scheme": "doi", "resource_type": "publication-article" },
     { "identifier": "10.1287/opre.1120.1048", "relation": "references", "scheme": "doi", "resource_type": "publication-article" },
-    { "identifier": "https://michelecedolin.com/VRP-Learn/", "relation": "isDocumentedBy", "resource_type": "other" }
+    { "identifier": "https://michelecedolin.com/VRP-Learn/", "relation": "isDocumentedBy", "resource_type": "other" },
+    { "identifier": "10.5281/zenodo.24902143", "relation": "isDocumentedBy", "scheme": "doi", "resource_type": "video" }
   ]
 }

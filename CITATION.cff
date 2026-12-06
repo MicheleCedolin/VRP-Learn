@@ -20,7 +20,15 @@ repository-code: "https://github.com/MicheleCedolin/VRP-Learn"
 url: "https://michelecedolin.com/VRP-Learn/"
 license: MIT
 version: 1.0.0
-date-released: 2026-12-07
+doi: 10.5281/zenodo.24905715
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24905715
+    description: "Concept DOI: all versions of VRP-Learn"
+  - type: doi
+    value: 10.5281/zenodo.24905716
+    description: "Version 1.0.0"
+date-released: 2026-12-06
 keywords:
   - vehicle routing problem
   - CVRP
@@ -55,3 +63,9 @@ references:
         given-names: Michele
     repository-code: "https://github.com/MicheleCedolin/VRP-Learn-core"
     version: 1.0.0
+  - type: video
+    title: "VRP-Learn video series: overview and tutorial videos for a browser-based vehicle routing solver and learning guide"
+    authors:
+      - family-names: Cedolin
+        given-names: Michele
+    doi: 10.5281/zenodo.24902143
