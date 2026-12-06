@@ -1,0 +1,3 @@
+Code: VRP-Learn commit a61a970 (branch hgs-reference; same tree as the final 1.0.0 solver files), HGS-CVRP 1a92795, emsdk 7.0.3 (-O3 -fwasm-exceptions), native g++ -O3 -DNDEBUG.
+Machine: 4-core Linux cloud VM, Node v22.23.5, 3 runs in parallel.
+Run: 2026-12-06 18:29-20:04 UTC, 245 runs.
