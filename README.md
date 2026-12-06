@@ -23,7 +23,7 @@ In Expert mode the card **HGS solver** runs a hybrid genetic search on the loade
 * **One depot: HGS-CVRP**, the open-source reference code of Vidal (2022), *Computers & Operations Research* 140:105643 ([github.com/vidalt/HGS-CVRP](https://github.com/vidalt/HGS-CVRP), MIT licence), compiled **unchanged** to WebAssembly with its default parameters.
 * **Several depots: HGS-MD**, our multi-depot extension of the HGS-CVRP code (`src/hgs-md/`): each route takes its cheapest depot in the split, routes belong to the vehicles of a depot, 2-opt* stays within a depot. It follows the idea of Vidal et al. (2012), *Operations Research* 60(3):611–624, whose code is not public, but it is an implementation of this project; report its values as results of VRP-Learn, not of that paper.
 
-Both handle capacity, route-duration limits, service times and a fixed fleet per depot, and use the page's own distance matrix. Give a time limit and a seed; the downloaded solution file records both. The validation (WebAssembly vs native C++ speed, HGS-MD on the 33 Cordeau instances) is summarised in the Learn guide.
+Both handle capacity, route-duration limits, service times and a fixed fleet per depot, and use the page's own distance matrix. Give a time limit and a seed; the downloaded solution file records both. Validation ([`validation/hgs-20261206/`](validation/hgs-20261206/)): the WebAssembly build of HGS-CVRP runs at 0.84 times the iteration speed of the native code; HGS-MD reaches the best values reported by Vidal et al. (2012) on 29 of the 33 Cordeau instances, with a mean gap of 0.02 % over all runs.
 
 ### Exact solution
 
