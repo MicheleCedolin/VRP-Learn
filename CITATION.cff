@@ -28,6 +28,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24905716
     description: "Version 1.0.0"
+  - type: url
+    value: "https://apps.microsoft.com/detail/9MT9JHJQV9R6"
+    description: "Microsoft Store listing (Windows)"
 date-released: 2026-12-06
 keywords:
   - vehicle routing problem
