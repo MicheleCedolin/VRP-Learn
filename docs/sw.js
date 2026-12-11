@@ -16,7 +16,7 @@
 'use strict';
 // @@PRECACHE-BEGIN
 const VERSION = '1.0.0';
-const BUILD = 'e9743b64771a';
+const BUILD = 'c0a6c300ac80';
 const FILES = [
   "assets/anim.js",
   "assets/catalogue.js",
@@ -25,8 +25,12 @@ const FILES = [
   "assets/exact-worker.js",
   "assets/exact.js",
   "assets/explorers.js",
+  "assets/family.css",
   "assets/favicon.svg",
   "assets/figures.js",
+  "assets/fonts/LICENSE-LibreBaskerville.txt",
+  "assets/fonts/libre-baskerville-latin-700-normal.woff2",
+  "assets/fonts/libre-baskerville-latin-ext-700-normal.woff2",
   "assets/hgs-ref.js",
   "assets/hgs-ui.js",
   "assets/hgs-worker.js",

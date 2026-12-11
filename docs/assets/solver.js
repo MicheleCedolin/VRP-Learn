@@ -579,16 +579,16 @@
       for (let k = c.grid.length - 1; k >= 0; k--) g.lineTo(P.X(c.grid[k] * sx), P.Y(c.mean[k] - c.sd[k]));
       g.closePath(); g.fill(); g.globalAlpha = 1;
     }
-    runs.forEach(r => { if (r.hist.length && r !== best) line(r, css('--accent'), 1, runs.length > 12 ? 0.25 : 0.4); });
+    runs.forEach(r => { if (r.hist.length && r !== best) line(r, (css('--data') || css('--accent')), 1, runs.length > 12 ? 0.25 : 0.4); });
     if (bandOk) {
       const c = RunStats.curves(done, axis, 160, xmax);
       g.strokeStyle = css('--c2'); g.lineWidth = 2; g.beginPath(); c.grid.forEach((x, k) => { const px = P.X(x * sx), py = P.Y(c.mean[k]); if (k) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke();
     }
-    if (best && best.hist.length) line(best, css('--accent'), 2.2, 1);
+    if (best && best.hist.length) line(best, (css('--data') || css('--accent')), 2.2, 1);
     if (showRef) { const y = P.Y(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P.L, y); g.lineTo(P.L + P.w, y); g.stroke(); g.setLineDash([]); }
     P.end();
     $('conv').setAttribute('aria-label', 'Convergence chart: best cost so far of ' + withHist.length + (withHist.length === 1 ? ' run' : ' runs') + ' over ' + (axis === 'time' ? 'compute time' : 'iterations') + (best ? '; best final cost ' + fmt(best.cost, 1) : '') + (showRef ? '; reference ' + fmt(entry.bks, Number.isInteger(entry.bks) ? 0 : 2) : '') + '.');
-    $('convLegend').innerHTML = '<span><i style="background:' + css('--accent') + '"></i>runs (thick: best)</span>' +
+    $('convLegend').innerHTML = '<span><i style="background:' + (css('--data') || css('--accent')) + '"></i>runs (thick: best)</span>' +
       (bandOk ? '<span><i style="background:' + css('--c2') + '"></i>mean ± sd over ' + done.length + ' runs</span>' : (runs.length > 1 ? '<span class="small">mean ± sd appears when all runs have finished</span>' : '')) +
       (showRef ? '<span><i style="background:' + css('--ok') + '"></i>' + (entry.bksStatus === 'verified' ? 'best known' : 'reference') + ' ' + fmt(entry.bks, Number.isInteger(entry.bks) ? 0 : 2) + '</span>' : '');
   }
@@ -608,7 +608,7 @@
     g.strokeStyle = css('--c2'); g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(P.X(0), P.Y(S.mean)); g.lineTo(P.X(n + 0.5), P.Y(S.mean)); g.stroke(); g.setLineDash([]);
     if (showRef) { const y = P.Y(entry.bks); g.strokeStyle = css('--ok'); g.lineWidth = 1.2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P.L, y); g.lineTo(P.L + P.w, y); g.stroke(); g.setLineDash([]); }
     const bst = bestRun(rs);
-    rs.forEach((r, i) => { g.fillStyle = r === bst ? css('--ok') : css('--accent'); g.beginPath(); g.arc(P.X(i + 1), P.Y(r.cost), r === bst ? 5 : 3.5, 0, 6.2832); g.fill(); });
+    rs.forEach((r, i) => { g.fillStyle = r === bst ? css('--ok') : (css('--data') || css('--accent')); g.beginPath(); g.arc(P.X(i + 1), P.Y(r.cost), r === bst ? 5 : 3.5, 0, 6.2832); g.fill(); });
     const mx = P.X(n + 1.7); g.strokeStyle = css('--c2'); g.fillStyle = css('--c2'); g.lineWidth = 2;
     g.beginPath(); g.moveTo(mx, P.Y(S.mean + S.sd)); g.lineTo(mx, P.Y(S.mean - S.sd)); g.moveTo(mx - 6, P.Y(S.mean + S.sd)); g.lineTo(mx + 6, P.Y(S.mean + S.sd)); g.moveTo(mx - 6, P.Y(S.mean - S.sd)); g.lineTo(mx + 6, P.Y(S.mean - S.sd)); g.stroke();
     g.beginPath(); g.arc(mx, P.Y(S.mean), 5, 0, 6.2832); g.fill();
