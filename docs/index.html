@@ -197,7 +197,7 @@
         <section class="card" id="runsCard">
           <h2>Runs <span class="small">(click a row, or press Enter on it, to draw its routes)</span></h2>
           <div class="tablewrap"><table id="runTable"><thead><tr><th class="mcol">method</th><th>#</th><th>seed</th><th class="num">cost</th><th class="num">gap %</th><th class="num">routes</th><th class="num">time s</th><th class="num" title="time at which the final best solution was found">found s</th><th title="feasible?">ok</th></tr></thead><tbody></tbody></table></div>
-          <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button></div>
+          <div class="btns"><button id="dlSol" type="button" class="secondary" disabled>Download best solution</button><button id="dlCsv" type="button" class="secondary" disabled>Download runs (CSV)</button><button id="dlPdf" type="button" class="secondary" disabled>Download report (PDF)</button></div>
           <p class="small">sd = sample standard deviation (n − 1). Time = compute time of the run inside its worker; runs in parallel share the machine, so a lone run can be faster. The best solution file lists one route per line: <code>Route #k (depot d): customer ids</code>. The runs CSV also records the instance, the time target, the starting solution, the operators, <i>k</i>, the parameter set and the app version, so a result can be traced back to its settings.</p>
         </section>
         <section class="card adv" id="hgsCard">
@@ -257,6 +257,7 @@
 <script src="assets/methods.js"></script>
 <script src="assets/runstats.js"></script>
 <script src="assets/route-player.js"></script>
+<script src="assets/report-pdf.js"></script>
 <script src="assets/solver.js"></script>
 <script src="assets/exact.js"></script>
 <script src="assets/exact-ui.js"></script>

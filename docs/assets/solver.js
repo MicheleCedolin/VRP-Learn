@@ -341,7 +341,7 @@
     const my = ++session;
     solving = true; cmpMode = methods.length > 1; cmpIds = methods.slice(); hiMethod = null; runs = []; viewIdx = -1; tStart = performance.now();
     $('solve').disabled = true; $('stop').disabled = false; $('prog').hidden = true;
-    ['dlSol', 'dlCsv', 'dlMap', 'dlConv', 'dlConvCsv'].forEach(id => { $(id).disabled = true; });
+    ['dlSol', 'dlCsv', 'dlPdf', 'dlMap', 'dlConv', 'dlConvCsv'].forEach(id => { $(id).disabled = true; });
     if (cmpMode) $('zoom').checked = true;                      // compare curves are easier to read zoomed on the converged part (can be switched off)
     setTableMode(); schedule();
     const iters = {};
@@ -398,7 +398,7 @@
     status(f.length ? (cut ? 'Stopped after ' + fmt(el, 1) + ' s; ' + what + ' reported (stopped runs are partial and left out of the mean ± sd when complete runs exist).' : 'Done: ' + what + ' in ' + fmt(el, 1) + ' s wall time.' + (cmpMode ? ' Ranking and charts below.' : '') +
       (startRepaired ? ' The constructed start used more vehicles than a depot has, so all runs started from a repaired, feasible solution.' : '')) : 'No run finished.');
     if (f.length && !cut) track('solved-vrp');
-    $('dlSol').disabled = !f.length; $('dlCsv').disabled = !f.length; $('dlMap').disabled = !f.length; $('dlConv').disabled = !f.length; $('dlConvCsv').disabled = !f.length;
+    $('dlSol').disabled = !f.length; $('dlCsv').disabled = !f.length; $('dlPdf').disabled = !f.length; $('dlMap').disabled = !f.length; $('dlConv').disabled = !f.length; $('dlConvCsv').disabled = !f.length;
   }
   function stopSolve(silent) {
     if (!solving) return;
@@ -915,6 +915,69 @@
     download(baseName() + '.convergence.csv', rows.join('\n') + '\n', 'text/csv');
   });
 
+  /* One-page PDF report (report-pdf.js): settings, best routes, convergence, runs, exact result, how to repeat and cite.
+   * The page build is the hash in the name of the offline cache (sw.js); empty when the page runs without it. */
+  const pageBuild = async () => { try { const k = (await caches.keys()).map(n => /^vrp-learn-[\w.]+-([0-9a-f]{12})$/.exec(n)).filter(Boolean); return k.length === 1 ? k[0][1] : ''; } catch (e) { return ''; } };
+  let citeJson = null;
+  async function buildReport() {
+    const P = window.ReportPDF, c = sessCfg || {}, R = runs.filter(r => r.sol), F = statRuns(), best = bestRun(F), ids = [...new Set(R.map(r => r.method))];
+    const bks = entry && entry.bks != null && entry.bksStatus !== 'unverified' ? entry.bks : null, gap = v => (isNaN(refGap(v)) ? '–' : fmtGap(refGap(v)) + ' %');
+    const mlabel = id => (VRP.METHODS[id] && VRP.METHODS[id].label) || id, d = Number.isInteger(entry && entry.bks) ? 0 : 2;
+    if (citeJson === null) { try { citeJson = await fetch('data/cite.json').then(r => r.json()); } catch (e) { citeJson = {}; } }
+    const build = await pageBuild(), sd = [...new Set(R.map(r => r.seed))].sort((a, b) => a - b);
+    const opt = id => { const o = $(id).selectedOptions && $(id).selectedOptions[0]; return o ? o.textContent : ''; };
+    const effort = c.effort === 'custom' ? 'custom: ' + fmt(best ? best.iters : +$('iters').value, 0) + ' iterations per run' : (c.secs ? c.secs + ' s per run (iterations sized on this device)' : opt('effort'));
+    const meta = [['Instance', I.name], ['Problem', I.t === 1 ? 'CVRP, one depot' : 'MDVRP, ' + I.t + ' depots'], ['Customers', String(I.n)], ['Vehicle capacity', Array.isArray(I.Q) ? (I.Q.every(q => q === I.Q[0]) ? String(I.Q[0]) : I.Q.join(' / ')) : String(I.Q)],
+      ['Reference value', entry && entry.bks != null ? fmt(entry.bks, d) + (entry.bksStatus === 'verified' ? '' : ' (' + entry.bksStatus + (entry.bksStatus === 'secondary' ? ' source' : '') + ')') : 'none given'],
+      [ids.length > 1 ? 'Methods' : 'Method', ids.length > 1 ? ids.length + ' compared (see below)' : mlabel(ids[0])], ['Starting solution', ({ savings: 'Clarke & Wright savings', sweep: 'Sweep (12 rotations)', nn: 'Nearest neighbour' })[c.construct] || c.construct || '–'],
+      ['Time per run', effort], ['Seeds', sd.length > 1 ? sd[0] + '–' + sd[sd.length - 1] + ' (' + sd.length + ' per method)' : String(sd[0])], ['App version', (VRP.VERSION || '–') + (build ? ' · page build ' + build : '')]];
+    let summary = 'No run finished.';
+    if (best) { const cs = F.filter(r => r.method === best.method).map(r => r.cost), m = cs.reduce((a, b) => a + b, 0) / cs.length, s2 = cs.length > 1 ? Math.sqrt(cs.reduce((a, b) => a + (b - m) * (b - m), 0) / (cs.length - 1)) : 0;
+      summary = 'Best ' + fmt(best.cost, 2) + (bks != null ? ' (gap ' + gap(best.cost) + ')' : '') + (ids.length > 1 ? ' by ' + best.method + ' (seed ' + best.seed + ')' : ' · mean ' + fmt(m, 2) + ' ± ' + fmt(s2, 2) + ' (sd) over ' + cs.length + ' runs') + (isFeasible(best) ? '' : ' · NOT feasible'); }
+    const rep = { title: 'VRP Solver – run report', subtitle: 'Made on ' + P.stamp() + ' · ' + (citeJson.url || location.href.split(/[?#]/)[0]).replace(/^https?:\/\//, ''), meta, summary,
+      author: 'Michele Cedolin', creator: 'VRP Solver', cite: P.citeFrom(citeJson.show ? citeJson : null),
+      footer: 'Made in your browser by VRP Solver; the instance and the settings did not leave this device.' };
+    if (best) {
+      const live = best.sol.routes.filter(q => q.nodes.length), dcol = k => P.PALETTE[k % P.PALETTE.length];
+      rep.map = { title: 'Routes of the best run (' + (ids.length > 1 ? best.method + ', ' : '') + 'seed ' + best.seed + ')', caption: live.length + ' route(s), ' + (I.t === 1 ? 'one colour each.' : 'one colour per depot (squares).'),
+        customers: Array.from({ length: I.n }, (_, i) => [I.x[i], I.y[i]]), depots: Array.from({ length: I.t }, (_, k) => ({ x: I.x[I.n + k], y: I.y[I.n + k], open: true, color: I.t > 1 ? dcol(k) : undefined })),
+        routes: live.map((q, k) => ({ pts: [I.n + q.d].concat(q.nodes, [I.n + q.d]).map(v => [I.x[v], I.y[v]]), color: I.t === 1 ? dcol(k) : dcol(q.d) })) };
+    }
+    const tr = R.filter(r => r.hist.length);
+    if (tr.length) {
+      const T = Math.max(...tr.map(r => r.seconds || r.hist[r.hist.length - 1][2] / 1000)), mc = id => P.PALETTE[ids.indexOf(id) % P.PALETTE.length];
+      const ser = (r, color, width) => { let m = Infinity; return { pts: r.hist.map(p => [p[2] / 1000, (m = Math.min(m, p[1]))]), color, width, extendTo: r.seconds || undefined }; };
+      rep.chart = { title: 'Convergence', xLabel: 'time (s)', yLabel: 'best cost so far', hline: bks != null ? { y: bks, label: 'reference' } : null, xmax: T,
+        caption: (ids.length > 1 ? 'Best cost so far in each run, one colour per method.' : tr.length > 1 ? 'Best cost so far in each run; seed ' + best.seed + ' in colour.' : 'Best cost so far.') + (bks != null ? ' Dashed: reference value.' : ''),
+        series: ids.length > 1 ? tr.map(r => ser(r, mc(r.method), r === best ? 1.3 : 0.6)) : tr.filter(r => r !== best).map(r => ser(r, '#A9A9A9', 0.6)).concat(tr.includes(best) ? [ser(best, '#8A1C2B', 1.4)] : []),
+        legend: ids.length > 1 ? ids.map(id => ({ label: id, color: mc(id) })) : null };
+    }
+    const cmp = ids.length > 1, rows = R.slice().sort((a, b) => a.k - b.k || ids.indexOf(a.method) - ids.indexOf(b.method));
+    rep.table = { title: 'Runs', head: (cmp ? ['Method'] : []).concat(['Run', 'Seed', 'Cost', 'Gap', 'Routes', 'Time', 'Found at', 'Iterations', 'Feasible']),
+      align: (cmp ? ['l'] : []).concat(['r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l']), widths: (cmp ? [1.4] : []).concat([0.6, 0.7, 1.4, 1, 0.8, 0.9, 1, 1.3, 1]), best: rows.indexOf(best),
+      rows: rows.map(r => (cmp ? [r.method] : []).concat([r.k, r.seed, fmt(r.cost, 2), gap(r.cost), nRoutes(r), fmt(r.seconds, 2) + ' s', fmt(r.toBest || 0, 2) + ' s', fmt(r.iter, 0), isFeasible(r) ? 'yes' : 'no'])) };
+    rep.blocks = [];
+    if (cmp) { const L = ids.map(id => { const cs = F.filter(r => r.method === id).map(r => r.cost); if (!cs.length) return id + ' (' + mlabel(id) + '): no finished run.';
+      const m = cs.reduce((a, b) => a + b, 0) / cs.length, s2 = cs.length > 1 ? Math.sqrt(cs.reduce((a, b) => a + (b - m) * (b - m), 0) / (cs.length - 1)) : 0;
+      return id + ' (' + mlabel(id) + '): best ' + fmt(Math.min(...cs), 2) + ', mean ' + fmt(m, 2) + ' ± ' + fmt(s2, 2) + ' (sd) over ' + cs.length + ' runs.'; });
+      rep.blocks.push({ title: 'Methods compared', max: 9, lines: L.length > 9 ? L.slice(0, 8).concat([(L.length - 8) + ' more method(s) are in the CSV file.']) : L }); }
+    const ex = window.VRPExactState ? window.VRPExactState() : null;
+    if (ex && ex.instance === I.name && !ex.running) {
+      const line = ex.kind === 'bound' ? 'Lower bound ' + fmt(ex.lb, 2) + ': every solution costs at least this much.'
+        : ex.kind === 'mip' ? (ex.proven ? 'Optimal cost ' + fmt(ex.best, 2) + ', proven in ' + fmt(ex.seconds, 1) + ' s (' + ex.nodes + ' branch-and-bound nodes).' : ex.best !== null ? 'Best ' + fmt(ex.best, 2) + ', lower bound ' + (ex.lb !== null ? fmt(ex.lb, 2) : '–') + (ex.lb ? ', gap ' + fmt(100 * (ex.best - ex.lb) / ex.best, 2) + ' %' : '') + ' (stopped at the ' + ex.status + ', ' + fmt(ex.seconds, 1) + ' s).' : 'No solution found (' + ex.status + ').')
+        : ex.best !== null ? 'Solution read from a file: cost ' + fmt(ex.best, 2) + '.' : '';
+      if (line) rep.blocks.push({ title: 'Exact solution (HiGHS in the browser)', lines: [line + (ex.fleet ? ' Vehicles per depot: ' + ex.fleet + '.' : '')] });
+    }
+    rep.blocks.push({ title: 'Settings', lines: ['Operators: ' + ((c.ops || []).join(', ') || 'none') + '; neighbour list k = ' + (c.k || '–') + '.' + (ids.includes('custom') ? ' Custom is your own code; it is not stored in this report.' : '')] });
+    rep.blocks.push({ title: 'Repeat this run', lines: [c.effort === 'custom' ? 'The same instance, method, starting solution, operators, k, iterations and seeds give the same costs again.'
+      : 'The iterations of each run were sized on this device to the time per run (see the table). Choose Time per run: Custom with those iterations and the same method, starting solution, operators, k and seed to get the same cost on any device.'] });
+    return rep;
+  }
+  $('dlPdf').addEventListener('click', async () => {
+    if (!I || !runs.some(r => r.sol) || !window.ReportPDF) return;
+    const rep = await buildReport(); download(baseName() + '.report.pdf', window.ReportPDF.build(rep), 'application/pdf');
+  });
+
   /* PNG of a chart canvas on the page background (the canvases themselves are transparent) */
   function downloadPng(canvas, name) {
     track('download-vrp-png');
@@ -970,7 +1033,7 @@
     instance: () => I, entry: () => entry,
     bestHeuristic: () => { const r = solving ? null : bestRun(statRuns()); return r && isFeasible(r) ? { sol: r.sol, cost: r.cost, method: r.method } : null; },
     drawRoutes: (cv, sol, ratio) => { if (I) drawRoutes(cv, sol, ratio); },
-    fit, css, fmt, download, downloadPng, baseName: () => baseName(),
+    fit, css, fmt, download, downloadPng, baseName: () => baseName(), buildReport,
   };
   window.addEventListener('resize', () => App.resized.forEach(f => f()));
 

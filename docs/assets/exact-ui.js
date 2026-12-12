@@ -186,4 +186,7 @@
   App.resized.push(() => draw());
   App.redrawn.push(heurKpi);
   if (App.instance()) reset(); else draw();
+  /* read by the PDF report (solver.js): what this card shows now, or null before any exact run */
+  window.VRPExactState = () => (best || isFinite(lb) ? { instance: I && I.name, best: best ? best.cost : null, lb: isFinite(lb) ? lb : null, proven: !!(result && result.proven),
+    kind: busy ? 'running' : mode || 'file', status: result ? result.status : '', seconds: result ? result.seconds : null, nodes: result ? result.nodes : null, fleet: $('exFleet').value || '', running: busy } : null);
 })();
