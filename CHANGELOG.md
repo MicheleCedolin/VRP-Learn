@@ -5,6 +5,7 @@ All notable changes to VRP-Learn are listed here. The format follows [Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Link to the sister app VRP Variants (open routes, time windows, mixed fleets; https://michelecedolin.com/VRP-Variants/) in the family bar of the Solver, Learn and privacy pages.
 - Privacy policy page (`docs/privacy.html`), linked from the footer of the Solver and Learn pages; needed for the Microsoft Store listing.
 - Web app manifest: six screenshots (four wide, two narrow) under `docs/assets/screenshots/`, `orientation`, `dir` and `prefer_related_applications`, as recommended by PWABuilder for store packages.
 - Link to the Microsoft Store listing ([9MT9JHJQV9R6](https://apps.microsoft.com/detail/9MT9JHJQV9R6)) in the README and in the Zenodo and citation metadata.
