@@ -8,6 +8,11 @@ All notable changes to VRP-Learn are listed here. The format follows [Keep a Cha
 - Privacy policy page (`docs/privacy.html`), linked from the footer of the Solver and Learn pages; needed for the Microsoft Store listing.
 - Web app manifest: six screenshots (four wide, two narrow) under `docs/assets/screenshots/`, `orientation`, `dir` and `prefer_related_applications`, as recommended by PWABuilder for store packages.
 - Link to the Microsoft Store listing ([9MT9JHJQV9R6](https://apps.microsoft.com/detail/9MT9JHJQV9R6)) in the README and in the Zenodo and citation metadata.
+- "Try an example" button and step-by-step replay of the best routes.
+- Anonymous usage counts with GoatCounter (page views and events such as solve started, solve finished, file downloaded; no cookies, no IP addresses stored). The privacy policy, the footer and the page's Content-Security-Policy are updated accordingly.
+
+### Changed
+- Display name "VRP Solver" (title, header, installed app); repository, addresses and citation are unchanged.
 
 ## [1.0.0] - 2026-12-07
 

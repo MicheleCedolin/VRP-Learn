@@ -334,6 +334,7 @@
     const code = methods.includes('custom') ? $('customCode').value : '';
     if (methods.includes('custom') && !code.trim()) { $('customBox').open = true; status('The custom method is empty: paste your code into “Your own method” (or press “Load the example”) first.'); return; }
     const effort = $('effort').value, base = { construct: $('construct').value, ops: selectedOps(), k: clamp(+$('k').value || 12, 3, 40) };
+    track('solve-vrp');
     sessCfg = { instance: I.name, effort, secs: effort === 'custom' ? null : EFFORT_S[effort] || EFFORT_S.standard, construct: base.construct, ops: base.ops.slice(), k: base.k };
     const calBase = Object.assign({ code }, base);
     dropCalWorker();
@@ -396,6 +397,7 @@
     const what = f.length + (f.length === 1 ? ' run' : ' runs') + (cmpMode ? ' of ' + new Set(f.map(r => r.method)).size + ' methods' : '');
     status(f.length ? (cut ? 'Stopped after ' + fmt(el, 1) + ' s; ' + what + ' reported (stopped runs are partial and left out of the mean ± sd when complete runs exist).' : 'Done: ' + what + ' in ' + fmt(el, 1) + ' s wall time.' + (cmpMode ? ' Ranking and charts below.' : '') +
       (startRepaired ? ' The constructed start used more vehicles than a depot has, so all runs started from a repaired, feasible solution.' : '')) : 'No run finished.');
+    if (f.length && !cut) track('solved-vrp');
     $('dlSol').disabled = !f.length; $('dlCsv').disabled = !f.length; $('dlMap').disabled = !f.length; $('dlConv').disabled = !f.length; $('dlConvCsv').disabled = !f.length;
   }
   function stopSolve(silent) {
@@ -588,6 +590,7 @@
   const EXAMPLE = 'A-n32-k5';
   $('tryEx').addEventListener('click', async () => {
     if (solving || !catalogue.some(e => e.name === EXAMPLE)) return;
+    track('example-vrp');
     $('tryEx').disabled = true;
     try {
       if ($('compare').checked) { $('compare').checked = false; setMode(); }
@@ -888,7 +891,9 @@
   }
 
   /* ------------------------------------------------------------------ downloads */
+  function track(name) { try { if (window.famCount) window.famCount(name); } catch (e) { /* counting is optional */ } }
   function download(name, text, type) {
+    track('download-vrp-' + (String(name).split('.').pop() || 'file').toLowerCase());
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' })); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
@@ -912,6 +917,7 @@
 
   /* PNG of a chart canvas on the page background (the canvases themselves are transparent) */
   function downloadPng(canvas, name) {
+    track('download-vrp-png');
     const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height;
     const g = c.getContext('2d'); g.fillStyle = css('--panel') || '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0);
     c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }, 'image/png');

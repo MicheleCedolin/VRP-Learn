@@ -91,7 +91,9 @@ test('page: policy and wiring', () => {
   const html = fs.readFileSync(path.join(root, 'docs', 'index.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'docs', 'assets', 'solver.js'), 'utf8');
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
   assert.ok(/connect-src 'self'(;|$)/.test(csp) && /default-src 'self'/.test(csp) && /worker-src 'self' blob:/.test(csp));
-  assert.ok(!/https?:/.test(csp), 'no third-party host in the policy');
+  const hosts = csp.match(/https?:\/\/[^\s;]+/g) || [];                                              // the only outside host: the usage counter, as an image
+  assert.deepStrictEqual(hosts, ['https://michelecedolin.goatcounter.com'], 'no other third-party host in the policy');
+  assert.ok(/img-src [^;]*https:\/\/michelecedolin\.goatcounter\.com/.test(csp) && !/script-src [^;]*https?:/.test(csp), 'the counter is an image, never a script or a connection');
   assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(html), 'no inline script');
   assert.ok(!/\beval\(|new Function/.test(js), 'the page itself never compiles code');
   const writes = js.split('\n').filter(l => /customCode'\)\.value\s*=[^=]/.test(l));                     // code enters only from the example or a chosen file

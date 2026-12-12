@@ -16,7 +16,7 @@
 'use strict';
 // @@PRECACHE-BEGIN
 const VERSION = '1.0.0';
-const BUILD = 'bcc39c5f89ec';
+const BUILD = 'a6b67602ae8f';
 const FILES = [
   "assets/anim.js",
   "assets/catalogue.js",

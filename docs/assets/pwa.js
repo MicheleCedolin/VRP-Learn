@@ -8,6 +8,24 @@
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  /* ---- anonymous usage count (GoatCounter, see privacy.html). Sent as an image request to the GoatCounter endpoint,
+   * so no third-party script runs on the page and the Content-Security-Policy keeps connect-src 'self' (pasted code in
+   * the worker still cannot reach any other host). Sent: the page path or an event name such as "solve-vrp", the page
+   * title and, for page views, the referring page. Nothing is counted from file:// or localhost. */
+  const GC = 'https://michelecedolin.goatcounter.com/count';
+  const live = location.protocol === 'https:' && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
+  function count(name, view) {
+    if (!live) return;
+    try {
+      const q = new URLSearchParams({ p: name, t: view ? document.title : name, e: view ? 'false' : 'true', rnd: Math.random().toString(36).slice(2) });
+      if (view && document.referrer) q.set('r', document.referrer);
+      new Image().src = GC + '?' + q.toString();
+    } catch (e) { /* counting is optional */ }
+  }
+  window.famCount = name => count(name, false);
+  if (document.visibilityState !== 'prerender') count(location.pathname, true);
+  if (standalone()) count('open-app-vrp', false);
+
   /* ---- notice (bottom of the page, one at a time) */
   let box = null;
   function notice(html, actions, sticky) {
@@ -38,7 +56,7 @@
   if (nav) { nav.appendChild(inst); nav.appendChild(dl); }
 
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; inst.hidden = standalone(); });
-  window.addEventListener('appinstalled', () => { deferred = null; inst.hidden = true; notice('VRP Solver is installed. Open it from your apps; it also works offline.'); });
+  window.addEventListener('appinstalled', () => { deferred = null; inst.hidden = true; count('install-vrp', false); notice('VRP Solver is installed. Open it from your apps; it also works offline.'); });
   if (ios && !standalone()) inst.hidden = false;      // Safari on iPhone/iPad: no prompt API, show how to do it
   inst.addEventListener('click', async () => {
     if (deferred) {

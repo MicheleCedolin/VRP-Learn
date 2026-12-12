@@ -143,6 +143,7 @@
     };
     worker.onerror = e => { status('Exact solver error: ' + (e.message || 'the worker failed') + '.'); stop(true); draw(); };
     timer = setInterval(() => { if (busy && worker && (Date.now() - t0) / 1000 > secs + 30) { status('The solver did not stop at the time limit; stopped.'); stop(true); draw(); } }, 1000);
+    try { if (window.famCount) window.famCount(kind === 'mip' ? 'exact-vrp' : 'bound-vrp'); } catch (e) { /* counting is optional */ }
     if (kind === 'mip') worker.postMessage({ type: 'mip', I: J, seconds: secs, boundSeconds: Math.min(10, secs * 0.2), start: startSol });
     else worker.postMessage({ type: 'bound', I: J, seconds: secs });
   }
