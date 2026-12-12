@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A one-minute narrated video guide to VRP Solver, with captions and chapters.">
+<title>VRP Solver: Guide</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1b1a17">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/family.css">
+<style>
+  .guide-main { max-width: 980px; margin: 0 auto; padding: 1.2rem 1rem 2.5rem; }
+  .guide-main h1 { margin: .4rem 0 .5rem; }
+  .guide-video { margin: 1rem 0 .6rem; }
+  .guide-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #f4e7e2;
+    border: 1px solid #e2dbc9; border-radius: 10px; }
+  .guide-video figcaption { margin-top: .5rem; font-size: .9rem; color: #58564d; }
+  .guide-chapters { list-style: none; padding: 0; margin: .4rem 0 1.2rem; }
+  .guide-chapters li { margin: .25rem 0; }
+  .guide-chapters button { font: inherit; background: none; border: 0; padding: .2rem 0; cursor: pointer; color: inherit; text-align: left; }
+  .guide-chapters button:hover span.t, .guide-chapters button:focus span.t { text-decoration: underline; }
+  .guide-chapters span.t { display: inline-block; min-width: 3.2em; font-variant-numeric: tabular-nums; color: #8a2b1c; font-weight: 600; }
+  .guide-open { display: inline-block; margin-top: .3rem; padding: .5rem 1rem; border-radius: 6px; background: #8a2b1c; color: #fff !important; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="fam-bar"><div class="fam-in"><a class="fam-home" href="https://michelecedolin.com/"><span class="fam-mono" aria-hidden="true">MC</span>Michele Cedolin</a><span class="fam-desk">Research software</span><div class="fam-apps" role="navigation" aria-label="Other tools"><a href="index.html" aria-current="page">VRP Solver</a><a href="https://michelecedolin.com/CLRP/">CLRP Solver</a><a href="https://michelecedolin.com/LLRP/">LLRP Solver</a><a href="https://michelecedolin.com/forecast-studio/">Forecast Studio</a></div></div></div>
+<nav>
+  <span class="brand fam-name"><svg class="fam-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 13 L5 9 L7 3.5 L11.5 6 Z M12 13 L19 10 L20 17 L14 19.5 Z"/><rect class="d" x="9.5" y="10.5" width="5" height="5"/></svg>VRP Solver</span>
+  <a href="index.html">Solver</a>
+  <a href="learn.html">Learn</a>
+  <a class="active" href="guide.html">Guide</a>
+  <a href="https://github.com/MicheleCedolin/VRP-Learn">GitHub</a>
+</nav>
+<main class="guide-main">
+  <h1>How to use VRP Solver</h1>
+  <p>A one-minute guide to VRP Solver, narrated in English with captions. Everything it shows runs in your browser.</p>
+  <figure class="guide-video">
+    <video id="guide-video" controls preload="metadata" playsinline poster="media/vrp-solver-guide-poster.jpg">
+      <source src="media/vrp-solver-guide.mp4" type="video/mp4">
+      <track kind="captions" srclang="en" label="English" src="media/vrp-solver-guide.vtt" default>
+      Your browser cannot play this video. <a href="media/vrp-solver-guide.mp4">Download it (MP4)</a>.
+    </video>
+    <figcaption><a href="media/vrp-solver-guide.mp4" download>Download the video (MP4)</a> · <a href="media/vrp-solver-guide.vtt" download>Captions (WebVTT)</a></figcaption>
+  </figure>
+  <h2>In the video</h2>
+  <ol class="guide-chapters">
+    <li><button type="button" data-t="0"><span class="t">0:00</span> What the solver does</button></li>
+    <li><button type="button" data-t="10"><span class="t">0:10</span> Choose the customers: benchmark, random or your own file</button></li>
+    <li><button type="button" data-t="19"><span class="t">0:19</span> Choose a search method and the time per run</button></li>
+    <li><button type="button" data-t="25"><span class="t">0:25</span> Solve and read the summary</button></li>
+    <li><button type="button" data-t="35"><span class="t">0:35</span> Replay the routes, compare the runs, download map, CSV and PDF</button></li>
+    <li><button type="button" data-t="43"><span class="t">0:43</span> Exact solution and the Learn page</button></li>
+  </ol>
+  <p><a class="guide-open" href="index.html">Open VRP Solver</a> <a href="learn.html">Read the Learn page</a></p>
+</main>
+<div class="fam-foot"><span class="fam-mono" aria-hidden="true">MC</span><span>Research software by <a href="https://michelecedolin.com/">Michele Cedolin</a></span><span class="fam-links"><a href="index.html">Solver</a><a href="learn.html">Learn</a><a href="guide.html">Guide</a><a href="https://github.com/MicheleCedolin/VRP-Learn">GitHub</a><a href="https://michelecedolin.com/">michelecedolin.com</a></span><span class="fam-contact">More questions? <a href="mailto:contact@michelecedolin.com">contact@michelecedolin.com</a></span><span class="fam-privacy">Anonymous usage counts only (<a href="privacy.html">GoatCounter</a>): no cookies, no personal data, no IP addresses stored.</span></div>
+<script src="assets/pwa.js"></script>
+<script src="assets/guide.js"></script>
+</body>
+</html>

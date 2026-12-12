@@ -10,6 +10,7 @@ const di = process.argv.indexOf('--docs');
 const root = di > 0 ? path.resolve(process.argv[di + 1]) : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs');
 const swPath = path.join(root, 'sw.js');
 const SKIP = new Set(['sw.js', 'CNAME', '.nojekyll']);
+const SKIP_DIRS = ['media/'];   // guide videos (several MB) load from the network, not at install
 
 export function siteFiles() {
   const out = [];
@@ -17,7 +18,7 @@ export function siteFiles() {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       if (e.name.startsWith('.')) continue;
       const p = path.join(dir, e.name), rel = path.relative(root, p).split(path.sep).join('/');
-      if (e.isDirectory()) walk(p); else if (!SKIP.has(rel)) out.push(rel);
+      if (e.isDirectory()) walk(p); else if (!SKIP.has(rel) && !SKIP_DIRS.some(d => rel.startsWith(d))) out.push(rel);
     }
   })(root);
   return out.sort();

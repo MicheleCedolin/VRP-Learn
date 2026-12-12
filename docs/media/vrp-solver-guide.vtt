@@ -1,0 +1,78 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:02.240
+Welcome to VRP Solver.
+
+2
+00:00:02.320 --> 00:00:07.600
+It plans delivery routes for vehicles that start and end at one or more depots,
+
+3
+00:00:07.760 --> 00:00:10.160
+and it runs entirely in your browser.
+
+4
+00:00:10.480 --> 00:00:12.800
+Step one: choose the customers.
+
+5
+00:00:13.040 --> 00:00:16.000
+Pick a benchmark set and an instance in its table,
+
+6
+00:00:16.200 --> 00:00:17.520
+generate random customers,
+
+7
+00:00:17.640 --> 00:00:18.960
+or upload your own file.
+
+8
+00:00:19.440 --> 00:00:22.880
+Step two: choose a search method and the time per run.
+
+9
+00:00:23.280 --> 00:00:25.200
+If you are not sure, keep the default.
+
+10
+00:00:25.680 --> 00:00:27.680
+Step three: press Solve.
+
+11
+00:00:28.160 --> 00:00:30.800
+Each run starts from different random choices,
+
+12
+00:00:30.840 --> 00:00:34.560
+and the summary shows the best cost and the gap to the best-known value.
+
+13
+00:00:35.040 --> 00:00:37.040
+Replay the routes stop by stop,
+
+14
+00:00:37.240 --> 00:00:38.080
+compare the runs,
+
+15
+00:00:38.160 --> 00:00:42.800
+and download the map, a CSV file or a one-page PDF report.
+
+16
+00:00:43.040 --> 00:00:47.680
+On small instances, Expert mode solves the model exactly with HiGHS.
+
+17
+00:00:47.760 --> 00:00:50.400
+The Learn page explains the models and the methods,
+
+18
+00:00:50.480 --> 00:00:51.760
+with their sources.
+
+19
+00:00:51.840 --> 00:00:55.040
+VRP Solver, at michelecedolin.com.
+
