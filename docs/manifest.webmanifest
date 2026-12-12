@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "VRP-Learn: vehicle routing solver and guide",
-  "short_name": "VRP-Learn",
+  "name": "VRP Solver: vehicle routing in your browser",
+  "short_name": "VRP",
   "description": "Plan vehicle routes in your browser (CVRP and MDVRP): 31 search methods, an exact MIP solver and a learning guide. Works offline; nothing is uploaded.",
   "start_url": "./index.html",
   "scope": "./",

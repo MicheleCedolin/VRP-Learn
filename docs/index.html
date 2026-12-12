@@ -7,7 +7,7 @@
      "Your own method" box, whose code is compiled inside a worker started from a Blob; that worker inherits this policy, so
      pasted code cannot contact another host (connect-src 'self'). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>VRP-Learn · Solver for single- and multi-depot routing</title>
+<title>VRP Solver · single- and multi-depot vehicle routing</title>
 <meta name="description" content="Plan delivery routes in your browser: pick an example, generate random customers or upload your own table, press Solve and see the routes. Free, nothing is uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="VRP-Learn: plan vehicle routes in your browser">
@@ -23,9 +23,9 @@
 <link rel="stylesheet" href="assets/family.css">
 </head>
 <body>
-<div class="fam-bar"><div class="fam-in"><a class="fam-home" href="https://michelecedolin.com/"><span class="fam-mono" aria-hidden="true">MC</span>Michele Cedolin</a><span class="fam-desk">Research software</span><div class="fam-apps" role="navigation" aria-label="Other tools"><a href="index.html" aria-current="page">VRP-Learn</a><a href="https://michelecedolin.com/forecast-studio/">Forecast Studio</a></div></div></div>
+<div class="fam-bar"><div class="fam-in"><a class="fam-home" href="https://michelecedolin.com/"><span class="fam-mono" aria-hidden="true">MC</span>Michele Cedolin</a><span class="fam-desk">Research software</span><div class="fam-apps" role="navigation" aria-label="Other tools"><a href="index.html" aria-current="page">VRP Solver</a><a href="https://michelecedolin.com/forecast-studio/">Forecast Studio</a></div></div></div>
 <nav>
-  <span class="brand fam-name"><svg class="fam-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 13 L5 9 L7 3.5 L11.5 6 Z M12 13 L19 10 L20 17 L14 19.5 Z"/><rect class="d" x="9.5" y="10.5" width="5" height="5"/></svg>VRP-Learn</span>
+  <span class="brand fam-name"><svg class="fam-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 13 L5 9 L7 3.5 L11.5 6 Z M12 13 L19 10 L20 17 L14 19.5 Z"/><rect class="d" x="9.5" y="10.5" width="5" height="5"/></svg>VRP Solver</span>
   <a class="active" href="index.html">Solver</a>
   <a href="learn.html">Learn</a>
   <a href="https://github.com/MicheleCedolin/VRP-Learn">GitHub</a>

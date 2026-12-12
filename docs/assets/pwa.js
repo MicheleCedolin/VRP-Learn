@@ -31,14 +31,14 @@
   const inst = document.createElement('button');
   inst.type = 'button'; inst.className = 'navbtn'; inst.id = 'installApp'; inst.hidden = true;
   inst.textContent = 'Install app';
-  inst.title = 'Install VRP-Learn as an app on this device; it then opens in its own window and works without internet';
+  inst.title = 'Install VRP Solver as an app on this device; it then opens in its own window and works without internet';
   const dl = document.createElement('a');
   dl.href = ZIP; dl.className = 'navdl'; dl.textContent = 'Download offline';
   dl.title = 'Zip of the whole site for computers where apps cannot be installed; unzip and double-click the start file (see the README inside)';
   if (nav) { nav.appendChild(inst); nav.appendChild(dl); }
 
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; inst.hidden = standalone(); });
-  window.addEventListener('appinstalled', () => { deferred = null; inst.hidden = true; notice('VRP-Learn is installed. Open it from your apps; it also works offline.'); });
+  window.addEventListener('appinstalled', () => { deferred = null; inst.hidden = true; notice('VRP Solver is installed. Open it from your apps; it also works offline.'); });
   if (ios && !standalone()) inst.hidden = false;      // Safari on iPhone/iPad: no prompt API, show how to do it
   inst.addEventListener('click', async () => {
     if (deferred) {
@@ -56,7 +56,7 @@
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 
   function offerUpdate(w) {
-    notice('A new version of VRP-Learn is ready.', [
+    notice('A new version of VRP Solver is ready.', [
       { label: 'Reload', run: () => { reloading = true; w.postMessage({ type: 'skip-waiting' }); } },
       { label: 'Later', secondary: true }], true);
   }
@@ -69,7 +69,7 @@
       if (w.state !== 'installed') return;
       if (navigator.serviceWorker.controller) offerUpdate(w);           // an older build controls this page
       else if (firstTime()) {
-        notice('VRP-Learn is now saved on this device and works offline' + (deferred || (ios && !standalone()) ? '; you can also install it as an app.' : '.'));
+        notice('VRP Solver is now saved on this device and works offline' + (deferred || (ios && !standalone()) ? '; you can also install it as an app.' : '.'));
       }
     });
   }
