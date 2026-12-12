@@ -16,10 +16,11 @@
 'use strict';
 // @@PRECACHE-BEGIN
 const VERSION = '1.0.0';
-const BUILD = 'a6b67602ae8f';
+const BUILD = '1d03879f0658';
 const FILES = [
   "assets/anim.js",
   "assets/catalogue.js",
+  "assets/cite.js",
   "assets/construct-trace.js",
   "assets/exact-ui.js",
   "assets/exact-worker.js",
@@ -89,6 +90,7 @@ const FILES = [
   "assets/vrp.js",
   "assets/worker.js",
   "data/SOURCES.txt",
+  "data/cite.json",
   "data/custom-method-template.js",
   "data/cvrp/A-n32-k5.vrp",
   "data/cvrp/A-n33-k5.vrp",

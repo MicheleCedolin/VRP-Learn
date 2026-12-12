@@ -1,0 +1,17 @@
+{
+ "show": true,
+ "_note": "BibTeX box on the Solver and Learn pages (assets/cite.js). Keep version and doi in step with CITATION.cff.",
+ "heading": "Cite with BibTeX",
+ "intro": "Copy the reference or the BibTeX entry:",
+ "authors": ["Cedolin, Michele"],
+ "title": "VRP-Learn: a browser solver and learning guide for the vehicle routing problem",
+ "year": 2026,
+ "version": "1.0.0",
+ "doi": "10.5281/zenodo.24905715",
+ "url": "https://michelecedolin.com/VRP-Learn/",
+ "related": [
+  {"label": "Video series", "url": "https://doi.org/10.5281/zenodo.24902143"},
+  {"label": "Source code", "url": "https://github.com/MicheleCedolin/VRP-Learn"}
+ ],
+ "cff": "https://github.com/MicheleCedolin/VRP-Learn/blob/main/CITATION.cff"
+}

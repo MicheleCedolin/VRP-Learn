@@ -305,3 +305,6 @@ nav .navdl { font-size: .9rem; }
   .tcard b { font-size: .92rem; }
   .cards-on .topic.open { padding: .2rem .7rem .9rem; }
 }
+/* BibTeX box (assets/cite.js) */
+.cite-panel { margin: 1.2rem 0 .4rem; } .cite-panel .cite-ref a { overflow-wrap: anywhere; } .cite-panel .cite-rel { margin: .2rem 0 .5rem; padding-left: 1.2rem; }
+.cite-panel .cite-bib { margin: .5rem 0; font-size: .85rem; white-space: pre; } .cite-panel .cite-btns { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
