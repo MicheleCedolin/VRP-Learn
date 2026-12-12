@@ -515,7 +515,9 @@
     const cv = $('map');
     if (!I) { note(cv, 0.85, 'Load an instance to see it here.'); return; }
     const run = shownRun(), sol = run && run.sol;
-    drawRoutes(cv, sol, 0.85);
+    syncPlayer(run);
+    const f = player && !solving && run && player.timeline && player.t < player.timeline.end - 1e-9 ? RoutePlayer.frame(player.timeline, player.t) : null;
+    drawRoutes(cv, sol, 0.85, f);
     $('map').setAttribute('aria-label', run ? 'Routes of ' + (cmpMode ? run.method + ' ' : '') + 'run ' + run.k + ' on ' + I.name + ': cost ' + fmt(run.cost, 1) + ', ' + nRoutes(run) + ' routes' + (run.violations ? (run.violations.length ? ', infeasible' : ', feasible') : '') + '.' :
       'Map of ' + I.name + ': ' + I.n + ' customers and ' + I.t + (I.t === 1 ? ' depot' : ' depots') + ', not solved yet.');
     $('mapCap').textContent = run ? '· ' + (cmpMode ? run.method + ' ' : '') + 'run ' + run.k + (run === bestRun(solving ? runs : statRuns()) ? (solving ? ' (best so far)' : ' (best)') : '') + ' · cost ' + fmt(run.cost, 1) : '· ' + I.name;
@@ -523,13 +525,23 @@
       Array.from({ length: I.t }, (_, d) => '<span><i style="background:' + depotColor(d) + '"></i>depot ' + (d + 1) + '</span>').join('');
   }
   /* customers, depots and the routes of `sol` (or none) on a canvas; also used by the exact-solution card (exact-ui.js) */
-  function drawRoutes(cv, sol, ratio) {
+  /* with `frame` (route replay, route-player.js) only the part of every route driven so far is drawn */
+  function drawRoutes(cv, sol, ratio, frame) {
     const [g, W, H] = fit(cv, ratio), pad = 20, xs = I.x, ys = I.y;
     let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
     for (let i = 0; i < I.N; i++) { minx = Math.min(minx, xs[i]); maxx = Math.max(maxx, xs[i]); miny = Math.min(miny, ys[i]); maxy = Math.max(maxy, ys[i]); }
     const sc = Math.min((W - 2 * pad) / (maxx - minx || 1), (H - 2 * pad) / (maxy - miny || 1));
     const ox = (W - sc * (maxx - minx)) / 2, oy = (H - sc * (maxy - miny)) / 2;
     const X = v => ox + (xs[v] - minx) * sc, Y = v => H - oy - (ys[v] - miny) * sc;
+    if (frame) {
+      const rad = I.n > 200 ? 2.2 : 3;
+      g.fillStyle = css('--muted'); g.globalAlpha = 0.45;
+      for (let c = 0; c < I.n; c++) { g.beginPath(); g.arc(X(c), Y(c), rad, 0, 6.2832); g.fill(); }
+      g.globalAlpha = 1;
+      RoutePlayer.drawCanvas(g, frame, x => ox + (x - minx) * sc, y => H - oy - (y - miny) * sc, { dot: rad + 0.6, halo: css('--panel') || '#fff' });
+      for (let d = 0; d < I.t; d++) { const v = I.n + d; g.fillStyle = css('--ink'); g.fillRect(X(v) - 6, Y(v) - 6, 12, 12); g.fillStyle = depotColor(d); g.fillRect(X(v) - 4, Y(v) - 4, 8, 8); }
+      return;
+    }
     if (sol) {
       const per = new Array(I.t).fill(0);
       sol.routes.forEach((r, k) => {
@@ -548,6 +560,49 @@
     for (let c = 0; c < I.n; c++) { g.fillStyle = owner[c] >= 0 && I.t > 1 ? depotColor(owner[c]) : css('--muted'); g.beginPath(); g.arc(X(c), Y(c), rad, 0, 6.2832); g.fill(); }
     for (let d = 0; d < I.t; d++) { const v = I.n + d; g.fillStyle = css('--ink'); g.fillRect(X(v) - 6, Y(v) - 6, 12, 12); g.fillStyle = depotColor(d); g.fillRect(X(v) - 4, Y(v) - 4, 8, 8); }
   }
+
+  /* ---- route replay under the map (route-player.js): every vehicle leaves its depot at the same moment and drives at the same
+   * speed, so the clock is the distance driven (the instance's own distances, so the last value is the route's cost) */
+  const player = window.RoutePlayer ? RoutePlayer.controls($('mapPlay'), { onFrame: () => drawMap(), unit: 'distance driven' }) : null;
+  let playerKey = '', autoplayNext = false;
+  function routeTimeline(sol) {
+    const N = I.N;
+    return RoutePlayer.timeline(sol.routes.map((r, k) => {
+      if (!r.nodes.length) return null;
+      const dep = I.n + r.d, nodes = [dep].concat(r.nodes, [dep]), times = [0];
+      for (let i = 1; i < nodes.length; i++) times.push(times[i - 1] + I.D[nodes[i - 1] * N + nodes[i]]);
+      return { pts: nodes.slice(0, -1).map(v => [I.x[v], I.y[v]]), times, close: true, label: 'route ' + (k + 1), color: I.t === 1 ? css('--c' + (k % 7 + 1)) : depotColor(r.d) };
+    }));
+  }
+  function syncPlayer(run) {
+    if (!player) return;
+    const key = solving || !run || !run.sol ? '' : I.name + '|' + run.idx + '|' + run.cost;
+    if (key === playerKey) return;
+    playerKey = key;
+    if (!key) { player.load(null); return; }
+    const tl = routeTimeline(run.sol);
+    if (autoplayNext) { autoplayNext = false; player.load(tl, 0); setTimeout(() => player.play(true), 300); } else player.load(tl);
+  }
+
+  /* "Try an example": a small benchmark, three quick runs, then the replay of the best routes */
+  const EXAMPLE = 'A-n32-k5';
+  $('tryEx').addEventListener('click', async () => {
+    if (solving || !catalogue.some(e => e.name === EXAMPLE)) return;
+    $('tryEx').disabled = true;
+    try {
+      if ($('compare').checked) { $('compare').checked = false; setMode(); }
+      if ($('method').value === 'custom') $('method').value = 'sisr';
+      $('effort').value = 'quick'; $('runs').value = '3'; updateEst();
+      selectSrc('bench', false); $('bench').value = EXAMPLE;
+      await loadInstance();
+      if (!I || I.name !== EXAMPLE || stale) return;
+      if (openSet) renderSetTable();
+      autoplayNext = true; syncUrl();
+      await solve();
+      if (!solving) autoplayNext = false;
+      $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } finally { $('tryEx').disabled = false; }
+  });
 
   function drawConv() { if (cmpMode) drawConvCompare(); else drawConvSingle(); }
   function drawConvSingle() {

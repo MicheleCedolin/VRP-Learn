@@ -150,7 +150,7 @@
         <p class="small"><a href="#" id="copyLink">Copy a link to these settings</a> <span id="copyNote"></span></p>
       </div>
       <div class="actionbar" id="actionBar">
-        <div class="btns"><button id="solve" type="button" disabled>Solve</button><button id="stop" type="button" class="secondary" disabled>Stop</button><a class="small jump" href="#kpis" id="toResults">results ↓</a></div>
+        <div class="btns"><button id="solve" type="button" disabled>Solve</button><button id="stop" type="button" class="secondary" disabled>Stop</button><button id="tryEx" type="button" class="fam-try" title="Loads A-n32-k5 (31 customers), runs 3 quick tries of 2 s and replays the best routes">Try an example</button><a class="small jump" href="#kpis" id="toResults">results ↓</a></div>
         <progress id="prog" value="0" max="1" hidden aria-label="Finished runs"></progress>
         <p class="status" id="status" role="status" aria-live="polite"></p>
       </div>
@@ -170,6 +170,7 @@
         <section class="card">
           <h2>Routes <span class="small" id="mapCap"></span></h2>
           <canvas id="map" width="900" height="640" role="img" aria-label="Map of the customers, depots and routes"></canvas>
+          <div id="mapPlay" hidden></div>
           <div class="legend" id="mapLegend"></div>
           <div class="btns"><button id="dlMap" type="button" class="secondary" disabled>Download map (PNG)</button></div>
         </section>
@@ -254,6 +255,7 @@
 <script src="assets/vrp.js"></script>
 <script src="assets/methods.js"></script>
 <script src="assets/runstats.js"></script>
+<script src="assets/route-player.js"></script>
 <script src="assets/solver.js"></script>
 <script src="assets/exact.js"></script>
 <script src="assets/exact-ui.js"></script>
