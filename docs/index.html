@@ -40,6 +40,7 @@
       <li><b>Choose the customers.</b> Use an example, generate random customers, or upload your own table (a CSV file with the columns <code>x</code>, <code>y</code>, <code>demand</code>).</li>
       <li><b>Press Solve.</b> The solver tries several times, each with different random choices, and keeps improving the routes for a few seconds.</li>
       <li><b>Read the result.</b> The map shows the best routes found (one colour per route, or per depot when there are several; squares are depots). <i>Best cost</i> is the total distance driven. The charts show how quickly the cost fell and how much the tries differ.</li>
+      <li><b>Learn by doing.</b> Under the map, build only the starting solution, step through the savings rule, or draw your own routes and compare them with the heuristics. New to the terms? See the <a href="learn.html#glossary">glossary</a> and the <a href="learn.html#start">learning path</a>.</li>
     </ol>
     <p class="small">Switch to <b>Expert</b> to choose among 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), compare them at equal compute time, and set seeds, iterations and local-search operators. The <a href="learn.html">Learn</a> tab explains the models and methods.</p>
   </details>
@@ -95,7 +96,7 @@
 
       <div class="panel">
         <h2>2 · Method and time</h2>
-        <label for="method">Search method <span class="small simpleonly">(not sure? keep the default)</span> <span class="small adv">(-f = upgraded variant of the study; <a href="learn.html#compact-upgraded">compact vs upgraded</a>)</span></label>
+        <label for="method" title="The metaheuristic that improves the starting solution (see the glossary in Learn)">Search method <span class="small simpleonly">(not sure? keep the default)</span> <span class="small adv">(-f = upgraded variant of the study; <a href="learn.html#compact-upgraded">compact vs upgraded</a>)</span></label>
         <select id="method"></select>
         <p class="small methoddesc adv" id="methodDesc"></p>
         <label class="chk adv"><input id="compare" type="checkbox"> compare several methods (same compute time per run)</label>
@@ -105,8 +106,8 @@
           <p class="small">Method names start with their id; the suffix <b>-f</b> marks the upgraded variant that the accompanying study uses, and the same name without -f is its compact teaching variant (<a href="learn.html#compact-upgraded">what is the difference?</a>).</p>
           <p class="small">Each method gets the iteration budget that takes about the chosen compute time on <i>this</i> instance and machine (a short timing run decides it); the table reports the real times. The runs of every method use the same seeds.</p>
         </div>
-        <label for="construct" class="adv">Starting solution</label>
-        <select id="construct" class="adv">
+        <label for="construct">Starting solution <span class="small simpleonly">(the first set of routes, which the search then improves; <a href="learn.html#construction">how they are built</a>)</span></label>
+        <select id="construct">
           <option value="savings">Clarke &amp; Wright savings</option>
           <option value="sweep">Sweep (12 rotations)</option>
           <option value="nn">Nearest neighbour</option>
@@ -159,11 +160,11 @@
 
     <div class="results">
       <div class="kpis" id="kpis">
-        <div class="kpi"><b id="kBest">–</b><span>best cost</span></div>
-        <div class="kpi"><b id="kGap">–</b><span id="kGapLbl">gap to reference</span></div>
-        <div class="kpi"><b id="kMean">–</b><span id="kMeanLbl">mean ± sd over runs</span></div>
+        <div class="kpi" title="Total distance of the best feasible solution found by the runs"><b id="kBest">–</b><span>best cost</span></div>
+        <div class="kpi" title="How far the best cost is above the best-known value: 100 × (cost − reference) / reference"><b id="kGap">–</b><span id="kGapLbl">gap to reference</span></div>
+        <div class="kpi" title="Average final cost of the runs and its sample standard deviation; each run uses another seed"><b id="kMean">–</b><span id="kMeanLbl">mean ± sd over runs</span></div>
         <div class="kpi"><b id="kRoutes">–</b><span>routes (shown run)</span></div>
-        <div class="kpi"><b id="kFeas">–</b><span>feasibility</span></div>
+        <div class="kpi" title="Feasible: every customer is served once and no route breaks the capacity, duration or fleet limit"><b id="kFeas">–</b><span>feasibility</span></div>
         <div class="kpi"><b id="kTime">–</b><span>time per run (mean)</span></div>
       </div>
 
@@ -174,6 +175,15 @@
           <div id="mapPlay" hidden></div>
           <div class="legend" id="mapLegend"></div>
           <div class="btns"><button id="dlMap" type="button" class="secondary" disabled>Download map (PNG)</button></div>
+        </section>
+        <section class="card teach" id="teachCard">
+          <h2>Learn by doing <span class="small">(three short exercises on the loaded instance)</span></h2>
+          <span class="tseg" id="teachSeg" role="tablist" aria-label="Exercise"><button type="button" role="tab" data-t="start" class="on" aria-selected="true">1 · Starting solution</button><button type="button" role="tab" data-t="savings" aria-selected="false" tabindex="-1">2 · Savings step by step</button><button type="button" role="tab" data-t="draw" aria-selected="false" tabindex="-1">3 · Draw your own routes</button></span>
+          <p class="small" id="teachIntro"></p>
+          <div class="btns" id="teachCtl"></div>
+          <svg id="teachMap" viewBox="0 0 900 600" role="img" aria-label="Map of the loaded instance"></svg>
+          <p class="status" id="teachCap" aria-live="polite"></p>
+          <div class="tablewrap" id="teachTable"></div>
         </section>
         <section class="card">
           <h2>Convergence <span class="small">(best cost so far)</span></h2>
@@ -260,6 +270,7 @@
 <script src="assets/route-player.js"></script>
 <script src="assets/report-pdf.js"></script>
 <script src="assets/solver.js"></script>
+<script src="assets/teach.js"></script>
 <script src="assets/exact.js"></script>
 <script src="assets/exact-ui.js"></script>
 <script src="assets/hgs-ref.js"></script>

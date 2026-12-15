@@ -22,6 +22,11 @@
   const PAIRS = [].concat(...UPG.map(id => [id.slice(0, -2), id]));
   const COMPARE_SETS = { all: () => MIDS.filter(id => id !== 'custom'), core: () => CORE, study: () => STUDY, pairs: () => PAIRS };
   const optLabel = id => (id === 'custom' ? VRP.METHODS[id].label : id + ' · ' + VRP.METHODS[id].label);
+  /* plain-language names for the short list of Simple mode (the ids stay visible, so they match the Learn page) */
+  const SIMPLE_LABEL = {
+    sisr: 'sisr · Ruin and recreate (recommended)', sa: 'sa · Simulated annealing', tabu: 'tabu · Tabu search',
+    vns: 'vns · Variable neighbourhood search', alns: 'alns · Adaptive large neighbourhood search', ga: 'ga · Genetic algorithm',
+  };
   /* colour and dash of the i-th compared method: the Okabe-Ito palette (7 hues, readable with colour-vision deficiencies) and
    * 4 dash patterns, so even the first methods differ in two ways. With more than FOCUS_N methods only the TOP_N best are coloured. */
   const MCOL = i => css('--c' + (i % 7 + 1)), MDASH = [[], [7, 3], [2, 3], [9, 3, 2, 3]], FOCUS_N = 8, TOP_N = 5;
@@ -50,12 +55,22 @@
   applyPreset();
 
   /* ---- methods: grouped list, description, compare mode */
-  GROUPS.forEach(g => {
-    const og = document.createElement('optgroup'); og.label = VRP.METHOD_GROUPS[g];
-    MIDS.filter(id => VRP.METHODS[id].group === g).forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = optLabel(id); og.appendChild(o); });
-    $('method').appendChild(og);
-  });
-  $('method').value = 'sisr';
+  /* Simple mode lists only the six core methods (one per family, the default first); Expert mode lists all of them, grouped.
+   * The list is rebuilt rather than hidden option by option, because some mobile browsers show hidden options. */
+  let methodsSimple = null;                        // which list the select holds now
+  function fillMethods(simple) {
+    methodsSimple = simple;
+    const sel = $('method'), keep = sel.value;
+    sel.textContent = '';
+    if (simple) CORE.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = SIMPLE_LABEL[id] || optLabel(id); sel.appendChild(o); });
+    else GROUPS.forEach(g => {
+      const og = document.createElement('optgroup'); og.label = VRP.METHOD_GROUPS[g];
+      MIDS.filter(id => VRP.METHODS[id].group === g).forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = optLabel(id); og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : 'sisr';
+  }
+  fillMethods(false);
   GROUPS.forEach(g => {
     const box = document.createElement('div'); box.className = 'cmpgrp'; box.innerHTML = '<b>' + VRP.METHOD_GROUPS[g] + '</b>';
     MIDS.filter(id => VRP.METHODS[id].group === g).forEach(id => {
@@ -564,8 +579,19 @@
   }
 
   /* ---- route replay under the map (route-player.js): every vehicle leaves its depot at the same moment and drives at the same
-   * speed, so the clock is the distance driven (the instance's own distances, so the last value is the route's cost) */
-  const player = window.RoutePlayer ? RoutePlayer.controls($('mapPlay'), { onFrame: () => drawMap(), unit: 'distance driven' }) : null;
+   * speed, so the clock is the distance each vehicle has driven. The clock therefore ends at the longest route, not at the
+   * solution's cost; the caption shows both the clock and the total distance driven by all vehicles so far. */
+  const rpNum = v => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1));
+  function replayCaption(f, tl) {
+    const total = tl.routes.reduce((s, r) => s + Math.min(f.t, r.times[r.times.length - 1]), 0);
+    let s = f.served + ' of ' + tl.customers + ' customers served · time ' + rpNum(f.t) + (f.atEnd ? ' (longest route)' : '') + ' · total distance ' + rpNum(total);
+    if (f.last && !f.atEnd) {
+      const e = f.last, R = e.route;
+      s += ' · ' + (e.kind === 'return' ? R.label + ' back at its depot' : R.ids ? 'customer ' + R.ids[e.i] + ' reached by ' + R.label : R.label + ' at stop ' + e.i + ' of ' + R.k);
+    }
+    return s;
+  }
+  const player = window.RoutePlayer ? RoutePlayer.controls($('mapPlay'), { onFrame: () => drawMap(), caption: replayCaption }) : null;
   let playerKey = '', autoplayNext = false;
   function routeTimeline(sol) {
     const N = I.N;
@@ -599,7 +625,7 @@
       selectSrc('bench', false); $('bench').value = EXAMPLE;
       await loadInstance();
       if (!I || I.name !== EXAMPLE || stale) return;
-      if (openSet) renderSetTable();
+      const S = setOfName(EXAMPLE); if (S) openSetTable(S.id); else if (openSet) renderSetTable();
       autoplayNext = true; syncUrl();
       await solve();
       if (!solving) autoplayNext = false;
@@ -1014,6 +1040,7 @@
   /* Simple / Expert: Simple hides the settings a first-time user does not need (class "adv"); the hidden controls keep their defaults. */
   function setUiMode(m) {
     document.body.classList.toggle('simple', m !== 'expert');
+    if (methodsSimple !== (m !== 'expert')) { fillMethods(m !== 'expert'); describeMethod(); }
     document.querySelectorAll('#modeSeg [data-mode]').forEach(x => x.classList.toggle('on', x.dataset.mode === (m === 'expert' ? 'expert' : 'simple')));
     if (m !== 'expert' && !solving) {
       if ($('compare').checked) { $('compare').checked = false; setMode(); }
@@ -1052,9 +1079,9 @@
     } else if ($('method').value !== 'custom' && $('method').value !== 'sisr') q.set('method', $('method').value);
     if ($('effort').value === 'custom') q.set('iters', $('iters').value); else if ($('effort').value !== 'standard') q.set('effort', $('effort').value);
     if ($('runs').value !== '5') q.set('runs', $('runs').value);
+    if ($('construct').value !== 'savings') q.set('construct', $('construct').value);
     if (expert) {
       if ($('seed').value !== '1') q.set('seed', $('seed').value);
-      if ($('construct').value !== 'savings') q.set('construct', $('construct').value);
       if ($('preset').value === 'custom') q.set('ops', selectedOps().join(',')); else if ($('preset').value !== 'full') q.set('ops', $('preset').value);
       if ($('k').value !== '12') q.set('k', $('k').value);
     }
@@ -1081,7 +1108,7 @@
    * (all but workers and solve are also written back to the address bar by syncUrl) */
   (async function init() {
     const q = new URLSearchParams(location.search);
-    const expertParams = ['method', 'iters', 'compare', 'seed', 'workers'].some(k => q.get(k));
+    const expertParams = ['iters', 'compare', 'seed', 'workers'].some(k => q.get(k)) || (q.get('method') && !CORE.includes(q.get('method')));
     let savedMode = null, savedGuide = null;
     try { savedMode = localStorage.getItem('vrp-ui-mode'); savedGuide = localStorage.getItem('vrp-guide'); } catch (e) { /* ignore */ }
     setUiMode(q.get('mode') === 'expert' || q.get('mode') === 'simple' ? q.get('mode') : expertParams ? 'expert' : savedMode || 'simple');
@@ -1106,7 +1133,8 @@
     if (q.get('seed')) $('seed').value = q.get('seed');
     if (q.get('workers')) $('workers').value = q.get('workers');
     updateEst();
-    const want = q.get('inst') && catalogue.some(e => e.name === q.get('inst')) ? q.get('inst') : 'X-n101-k25';
+    const want = q.get('inst') && catalogue.some(e => e.name === q.get('inst')) ? q.get('inst')
+      : document.body.classList.contains('simple') ? EXAMPLE : 'X-n101-k25';   // Simple mode starts on a 31-customer instance
     if (catalogue.length) $('bench').value = want;
     if (catalogue.length) { const S0 = setOfName(want); if (S0) openSetTable(S0.id); }
     const rnd = (q.get('rnd') || '').split(',').map(Number);

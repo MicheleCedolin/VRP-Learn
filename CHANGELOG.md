@@ -4,7 +4,14 @@ All notable changes to VRP-Learn are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+Planned as version 1.1.0 (teaching interface). The version number, the citation metadata and the Zenodo record are updated when the release is made.
+
 ### Added
+- "Learn by doing" card under the map of the Solver (`docs/assets/teach.js`), with three exercises on the loaded instance: *Starting solution* (build only the construction heuristic chosen in panel 2 and compare its cost with the best search run and the best-known value), *Savings step by step* (the Clarke and Wright savings list, one link at a time, with the arithmetic of each saving and the reason it is merged, rejected or skipped; single depot, up to 60 customers) and *Draw your own routes* (click the customers in visiting order, see load and distance per route, and compare the plan with the savings and nearest-neighbour heuristics, the best search run and the best-known value; single depot, up to 120 customers; keyboard accessible).
+- Learn page: new topic "0. Start here" with the intended audience, five learning objectives, a two-hour learning path through the page and the Solver, and a glossary of 20 terms; the Solver's guide links to it.
+- Tooltips on the result figures (best cost, gap, mean ± sd, feasibility) and on the search-method field.
+- Savings animation (Learn, section 4.A): links skipped because a customer is already inside a route are now shown and explained, next to the capacity rejections.
+- Learn page sub-tabs follow the WAI-ARIA tabs pattern: arrow keys, Home and End move between the parts, and each part is labelled as a tab panel.
 - Link to the sister app VRP Variants (open routes, time windows, mixed fleets; https://michelecedolin.com/VRP-Variants/) in the family bar of the Solver, Learn and privacy pages.
 - Privacy policy page (`docs/privacy.html`), linked from the footer of the Solver and Learn pages; needed for the Microsoft Store listing.
 - Web app manifest: six screenshots (four wide, two narrow) under `docs/assets/screenshots/`, `orientation`, `dir` and `prefer_related_applications`, as recommended by PWABuilder for store packages.
@@ -14,6 +21,15 @@ All notable changes to VRP-Learn are listed here. The format follows [Keep a Cha
 
 ### Changed
 - Display name "VRP Solver" (title, header, installed app); repository, addresses and citation are unchanged.
+- Simple mode starts on A-n32-k5 (31 customers) instead of X-n101-k25 (100 customers); Expert mode and shared links keep their instance.
+- Simple mode lists six core methods (one per family, with plain names, the recommended default first) instead of all 31; Expert mode keeps the full grouped list. A link with one of these methods no longer switches the page to Expert mode.
+- The starting-solution choice (savings, sweep, nearest neighbour) is shown in Simple mode too, and is written to shared links in both modes.
+- Route replay caption: it now reads "time … (longest route) · total distance …". The clock ends at the longest route, so the old label "distance driven" showed the longest route, not the solution's cost.
+- Learn page, sections 1.1 and 3.1: the models are described as solved by the exact card with HiGHS for small instances (the old text said that no MILP solver was used). Section 5.1: the CROSS-exchange note now says that the Full preset also swaps segments of up to two customers. Section 2: the VRPTW row links to VRP Variants.
+- The family bar of the guide page links to VRP Variants, like the other pages.
+
+### Fixed
+- "Try an example" now opens the benchmark set that holds A-n32-k5 in the instance picker, instead of leaving the previously open set (for example X) highlighted.
 
 ## [1.0.0] - 2026-12-07
 

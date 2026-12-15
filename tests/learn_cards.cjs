@@ -49,8 +49,8 @@ test('multi-terminal sweep toy instance has two depots and a full trace', () => 
 
 test('one card per topic, each topic has an h2 id and a close button', () => {
   const secs = [...html.matchAll(/<section class="topic" data-topic="([a-z]+)">\s*<button[^>]*class="topic-close[^"]*"[^>]*>[^<]*<\/button>\s*<h2 id="([a-z]+)">/g)];
-  assert.strictEqual(secs.length, 8);
-  assert.strictEqual((html.match(/<section class="topic"/g) || []).length, 8);
+  assert.strictEqual(secs.length, 9);
+  assert.strictEqual((html.match(/<section class="topic"/g) || []).length, 9);
   secs.forEach(m => assert.strictEqual(m[1], m[2]));
   const cards = [...html.matchAll(/<a role="listitem" class="tcard" href="#([a-z]+)" data-topic="([a-z]+)">/g)];
   assert.deepStrictEqual(cards.map(c => c[2]), secs.map(m => m[1]));
