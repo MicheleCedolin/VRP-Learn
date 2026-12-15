@@ -19,10 +19,21 @@
     const bar = document.createElement('div');
     bar.className = 'subtabs'; bar.setAttribute('role', 'tablist');
     subs.forEach((s, i) => {
-      const h = s.querySelector('h3'), b = document.createElement('button');
+      const h = s.querySelector('h3'), b = document.createElement('button'), pid = (t.dataset.topic || 'topic') + '-part-' + (i + 1);
       b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = h ? h.textContent : 'Part ' + (i + 1);
+      b.id = pid + '-tab'; if (!s.id) s.id = pid;
+      b.setAttribute('aria-controls', s.id); s.setAttribute('role', 'tabpanel'); s.setAttribute('aria-labelledby', b.id);
       b.addEventListener('click', () => { showTab(t, i); (h || s).scrollIntoView({ block: 'start' }); });
       bar.appendChild(b);
+    });
+    /* keyboard pattern of the WAI-ARIA tabs: arrows move between the tabs (and show the part), Home / End jump to the ends */
+    bar.addEventListener('keydown', e => {
+      const btns = [...bar.children], i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      const j = e.key === 'ArrowRight' ? (i + 1) % btns.length : e.key === 'ArrowLeft' ? (i - 1 + btns.length) % btns.length
+        : e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1 : -1;
+      if (j < 0) return;
+      e.preventDefault(); showTab(t, j); btns[j].focus();
     });
     subs[0].before(bar);
     showTab(t, 0);
@@ -30,7 +41,7 @@
   function showTab(t, i) {
     const subs = [...t.querySelectorAll(':scope > .subtab')], btns = [...t.querySelectorAll('.subtabs > button')];
     subs.forEach((s, k) => s.classList.toggle('on', k === i));
-    btns.forEach((b, k) => { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); b.classList.toggle('on', k === i); });
+    btns.forEach((b, k) => { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); b.tabIndex = k === i ? 0 : -1; b.classList.toggle('on', k === i); });
   }
 
   function open(t) {

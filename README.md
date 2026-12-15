@@ -15,8 +15,9 @@ VRP-Learn is a free web application for the capacitated vehicle routing problem 
 1. **Choose the customers**: an example (pick a benchmark set card, then an instance in its table; a preview shows the depots and customers), random customers, or your own table.
 2. **Press Solve**: the solver tries several times and keeps improving the routes for a few seconds.
 3. **Read the result**: the map of the best routes, the total distance, how fast the cost fell, and how much the tries differ. Download the map (PNG), the best solution or the table of runs (CSV).
+4. **Learn by doing**: under the map, build only the starting solution and compare it with the search result, step through the Clarke and Wright savings rule with the arithmetic of every saving, or draw your own routes and compare them with the heuristics and the best-known value. The Learn guide opens with a learning path and a glossary.
 
-**Simple** mode shows only these steps. **Expert** mode adds 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), an equal-time comparison of several methods, seeds, iteration budgets and local-search operators.
+**Simple** mode shows only these steps, on a 31-customer example, with six core search methods. **Expert** mode adds all 31 search methods (the 19 of the accompanying study, 11 compact teaching variants and a random-search control), an equal-time comparison of several methods, seeds, iteration budgets and local-search operators.
 
 ### HGS solver (state-of-the-art reference)
 

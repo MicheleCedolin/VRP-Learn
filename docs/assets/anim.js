@@ -25,12 +25,20 @@
   function savingsDemo(root) {
     const I = V.generate(12, 1, 7, { grid: 100, capacity: 60 }), Q = I.Q[0], g = geom(I), dep = g.P[I.n];
     const tr = []; V.savings(I, tr);
-    const frames = []; let gap = [];                         // accepted merges + the first capacity rejection before each merge
+    /* accepted merges, and before each merge the first rejected link of each kind: capacity ('limit') and a customer that is
+       no longer at an end of its route ('ends', so the two routes cannot be joined through it) */
+    const frames = []; let gap = [];
+    const flush = () => {
+      const kinds = [];
+      gap.forEach(e => { if (!kinds.includes(e.why)) kinds.push(e.why); });
+      kinds.forEach(w => { const of = gap.filter(e => e.why === w); frames.push({ type: w === 'limit' ? 'rej' : 'inner', e: of[0], more: of.length - 1 }); });
+      gap = [];
+    };
     for (const e of tr) {
-      if (e.ok) { if (gap.length) frames.push({ type: 'rej', e: gap[0], more: gap.length - 1 }); gap = []; frames.push({ type: 'merge', e }); }
-      else if (e.why === 'limit') gap.push(e);
+      if (e.ok) { flush(); frames.push({ type: 'merge', e }); }
+      else if (e.why === 'limit' || e.why === 'ends') gap.push(e);
     }
-    if (gap.length) frames.push({ type: 'rej', e: gap[0], more: gap.length - 1 });
+    flush();
     const key = r => r.join(',');
     const routesAt = k => {
       let rs = []; for (let c = 0; c < I.n; c++) rs.push([c]);
@@ -51,7 +59,7 @@
       rs.filter(r => r.length === 1).forEach(r => { s += Z.seg(dep, g.P[r[0]], 'stroke:var(--muted);stroke-width:1;opacity:.7'); });
       multi.forEach((r, q) => { s += Z.poly([dep].concat(r.map(c => g.P[c]), [dep]), 'stroke:' + Z.col(rank[q]) + ';stroke-width:2.2'); });
       if (f && f.type === 'merge') s += Z.seg(g.P[f.e.i], g.P[f.e.j], 'stroke:var(--ok);stroke-width:4;opacity:.55');
-      if (f && f.type === 'rej') s += Z.seg(g.P[f.e.i], g.P[f.e.j], 'stroke:var(--bad);stroke-width:2.4;stroke-dasharray:5 4');
+      if (f && (f.type === 'rej' || f.type === 'inner')) s += Z.seg(g.P[f.e.i], g.P[f.e.j], 'stroke:var(--bad);stroke-width:2.4;stroke-dasharray:5 4');
       for (let c = 0; c < I.n; c++) s += Z.dot(g.P[c], 5.5) + Z.label(g.P[c], nm(c) + ' (' + I.dem[c] + ')', 7, -7, 'fill:var(--ink)');
       if (f) [f.e.i, f.e.j].forEach(c => { s += Z.ring(g.P[c], 9, f.type === 'merge' ? 'var(--ok)' : 'var(--bad)'); });
       s += Z.depotMark(dep, 6, 'depot');
@@ -61,8 +69,14 @@
         const sav = f.e.s.toFixed(1), ij = nm(f.e.i) + ',' + nm(f.e.j);
         if (f.type === 'merge') cap = 'Link (' + ij + ') has the largest remaining saving s = c(0,' + nm(f.e.i) + ') + c(0,' + nm(f.e.j) + ') − c(' + ij + ') = ' + sav +
           '. The two routes can be joined at their ends; merged load ' + load(I, f.e.M) + ' ≤ ' + Q + ', so the link is accepted.';
-        else cap = 'Link (' + ij + ') saves ' + sav + ' but the merged route would carry ' + load(I, f.e.M) + ' > ' + Q + ', so it is rejected' +
-          (f.more ? ' (as are ' + f.more + ' more links before the next merge).' : '.');
+        else if (f.type === 'rej') cap = 'Link (' + ij + ') saves ' + sav + ' but the merged route would carry ' + load(I, f.e.M) + ' > ' + Q + ', so it is rejected' +
+          (f.more ? (f.more === 1 ? ' (as is 1 more link' : ' (as are ' + f.more + ' more links') + ' for the same reason before the next merge).' : '.');
+        else {
+          const inner = [f.e.i, f.e.j].filter(c => { const r = rs.find(x => x.includes(c)); return r && r.length > 2 && r[0] !== c && r[r.length - 1] !== c; });
+          cap = 'Link (' + ij + ') saves ' + sav + ' but customer ' + (inner.length ? inner.map(nm).join(' and ') : nm(f.e.i)) +
+            ' is already inside a route, not next to the depot. Routes can only be joined at their ends, so the link is skipped' +
+            (f.more ? (f.more === 1 ? ' (as is 1 more link' : ' (as are ' + f.more + ' more links') + ' for the same reason before the next merge).' : '.');
+        }
       }
       return { svg: s, cap, stat: 'routes ' + rs.length + ' · total distance ' + cost(I, rs).toFixed(1) + (k === frames.length ? ' · no feasible link left, construction finished' : '') };
     }

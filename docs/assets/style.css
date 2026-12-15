@@ -308,3 +308,22 @@ nav .navdl { font-size: .9rem; }
 /* BibTeX box (assets/cite.js) */
 .cite-panel { margin: 1.2rem 0 .4rem; } .cite-panel .cite-ref a { overflow-wrap: anywhere; } .cite-panel .cite-rel { margin: .2rem 0 .5rem; padding-left: 1.2rem; }
 .cite-panel .cite-bib { margin: .5rem 0; font-size: .85rem; white-space: pre; } .cite-panel .cite-btns { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+
+/* "Learn by doing" card of the Solver (teach.js) */
+.card.teach { grid-column: 1 / -1; }
+#teachMap { width: 100%; max-height: 70vh; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: block; }
+#teachMap .pick { cursor: pointer; }
+#teachMap .pick:focus { outline: none; }
+#teachMap .pick:focus circle:last-of-type, #teachMap .pick:hover circle:last-of-type { stroke: var(--accent); stroke-width: 3; }
+#teachMap .tdepot.pick:focus rect:first-child, #teachMap .tdepot.pick:hover rect:first-child { stroke: var(--accent); stroke-width: 3; }
+.teachtab td.num, .teachtab th.num { text-align: right; }
+.teachtab tr.on td { background: var(--code); }
+dl.glossary { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: .35rem 1rem; margin: .6rem 0 1rem; }
+dl.glossary dt { font-weight: 600; }
+dl.glossary dd { margin: 0; }
+@media (max-width: 560px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dd { margin-bottom: .4rem; } }
+/* exercise tabs: look like .seg but are real tabs (ui.js gives .seg buttons aria-pressed, which tabs must not have) */
+.tseg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: .1rem 0 .4rem; }
+.tseg button { background: transparent; color: var(--muted); border: 0; border-radius: 0; padding: .2rem .7rem; font-size: .85rem; border-right: 1px solid var(--line); }
+.tseg button:last-child { border-right: 0; }
+.tseg button.on { background: var(--accent); color: var(--accent-ink); }
