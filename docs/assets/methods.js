@@ -1371,14 +1371,26 @@
    * methods whose VRP.STUDY_CONFIG is 'tuned', the values of the cited papers for the others */
 
   /* iterations that make one run of `id` take about `seconds` of compute on instance I: times a short probe run of the real method (which also
-   * covers the start-up cost of population methods).  Used for equal-time budgets; the probe is deterministic in everything but the clock. */
+   * covers the start-up cost of population methods).  Used for equal-time budgets; the probe is deterministic in everything but the clock.
+   * The rate is read from consecutive windows until two of them agree within 15 %: a fresh Web Worker can need several hundred milliseconds
+   * before the JavaScript engine has optimised the search loop, and a rate measured before that made runs end after a third of the time. */
   const initCache = new WeakMap();                                  // the savings start of an instance, shared by the timing runs of all methods
   V.calibrate = function (I, id, seconds, opts) {
-    const o = opts || {}, init = initCache.has(I) ? initCache.get(I) : (initCache.set(I, V.savings(I)), initCache.get(I)), probeMs = Math.max(80, Math.min(o.probeMs || 400, seconds * 250));
+    const o = opts || {}, init = initCache.has(I) ? initCache.get(I) : (initCache.set(I, V.savings(I)), initCache.get(I));
+    const win = Math.max(60, Math.min(o.probeMs || 250, seconds * 120)), maxMs = Math.max(4 * win, Math.min(2500, seconds * 400));
     const S = V.createSearch(I, init, { mode: id, iters: 1e9, seed: 12345, ops: o.ops, k: o.k, params: o.params, defaults: o.defaults });
-    S.stepFor(probeMs * 0.4); const it1 = S.iter, s1 = S.seconds;      // warm-up (JIT, population start-up) is left out of the rate
-    S.stepFor(probeMs * 0.6);
-    const d = S.iter - it1, per = d >= 5 ? (S.seconds - s1) / d : Math.max(S.seconds, 1e-4) / Math.max(S.iter, 1);
+    S.stepFor(win);                                                   // warm-up and population start-up are left out of the rate
+    let prev = null, per = null;
+    while (S.seconds * 1000 < maxMs) {
+      const it1 = S.iter, s1 = S.seconds;
+      S.stepFor(win);
+      const d = S.iter - it1, rate = d >= 5 ? (S.seconds - s1) / d : null;
+      if (rate === null) { per = Math.max(S.seconds, 1e-4) / Math.max(S.iter, 1); if (S.seconds * 1000 >= 2 * win) break; continue; }
+      per = rate;
+      if (prev !== null && Math.abs(rate - prev) <= 0.15 * prev) break;
+      prev = rate;
+    }
+    if (per === null) per = Math.max(S.seconds, 1e-4) / Math.max(S.iter, 1);
     return Math.max(20, Math.round(seconds / Math.max(per, 1e-7)));
   };
   Object.assign(V.methodsInternals, { relink, brokenPairs, depGenes, decodeChrom });

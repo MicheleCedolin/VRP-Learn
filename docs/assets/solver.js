@@ -104,7 +104,7 @@
     const cmp = $('compare').checked, ms = cmp ? cmpSelected().length : 1, R = clamp(Math.round(+$('runs').value) || 1, 1, 50), W = clamp(Math.round(+$('workers').value) || 1, 1, 16), secs = EFFORT_S[$('effort').value];
     const jobs = ms * R, conc = Math.min(W, Math.max(1, jobs));
     if (!secs || !ms) { $('est').textContent = ''; return; }
-    const total = jobs * secs / conc + ms * 0.6;
+    const total = jobs * secs / conc + ms * 1.0;                       // about 1 s per method to time the search before the runs start
     $('est').textContent = 'Expected: ' + jobs + (jobs === 1 ? ' run' : ' runs') + ' of about ' + secs + ' s on ' + conc + (conc === 1 ? ' worker' : ' workers') + ', roughly ' + (total < 90 ? Math.round(total) + ' s' : fmt(total / 60, 1) + ' min') + ' in total' + (conc > 1 ? ' (parallel runs share the CPU, so real times can be longer)' : '') + '.';
   }
   function setMode() {
