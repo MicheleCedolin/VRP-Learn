@@ -19,7 +19,7 @@ abstract: >-
 repository-code: "https://github.com/MicheleCedolin/VRP-Learn"
 url: "https://michelecedolin.com/VRP-Learn/"
 license: MIT
-version: 1.0.0
+version: 1.1.0
 doi: 10.5281/zenodo.24905715
 identifiers:
   - type: doi
@@ -31,7 +31,7 @@ identifiers:
   - type: url
     value: "https://apps.microsoft.com/detail/9MT9JHJQV9R6"
     description: "Microsoft Store listing (Windows)"
-date-released: 2026-12-06
+date-released: 2026-12-16
 keywords:
   - vehicle routing problem
   - CVRP

@@ -96,7 +96,7 @@ The example instances in `docs/data/` are unmodified copies of public benchmark 
 
 ## Citing
 
-Cedolin, M. (2026). *VRP-Learn: a browser solver and learning guide for the vehicle routing problem* (version 1.0.0) [Software]. Zenodo. https://doi.org/10.5281/zenodo.24905715 (all versions; version 1.0.0: https://doi.org/10.5281/zenodo.24905716).
+Cedolin, M. (2026). *VRP-Learn: a browser solver and learning guide for the vehicle routing problem* (version 1.1.0) [Software]. Zenodo. https://doi.org/10.5281/zenodo.24905715 (all versions; version 1.0.0: https://doi.org/10.5281/zenodo.24905716).
 
 Video series: Cedolin, M. (2026). *VRP-Learn video series: overview and tutorial videos* [Video]. Zenodo. https://doi.org/10.5281/zenodo.24902143
 

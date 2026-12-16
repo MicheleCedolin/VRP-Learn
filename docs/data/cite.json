@@ -6,7 +6,7 @@
  "authors": ["Cedolin, Michele"],
  "title": "VRP-Learn: a browser solver and learning guide for the vehicle routing problem",
  "year": 2026,
- "version": "1.0.0",
+ "version": "1.1.0",
  "doi": "10.5281/zenodo.24905715",
  "url": "https://michelecedolin.com/VRP-Learn/",
  "related": [

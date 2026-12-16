@@ -2,9 +2,9 @@
 
 All notable changes to VRP-Learn are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-16
 
-Planned as version 1.1.0 (teaching interface). The version number, the citation metadata and the Zenodo record are updated when the release is made.
+Teaching interface, Performance page and fixes.
 
 ### Added
 - "Learn by doing" card under the map of the Solver (`docs/assets/teach.js`), with three exercises on the loaded instance: *Starting solution* (build only the construction heuristic chosen in panel 2 and compare its cost with the best search run and the best-known value), *Savings step by step* (the Clarke and Wright savings list, one link at a time, with the arithmetic of each saving and the reason it is merged, rejected or skipped; single depot, up to 60 customers) and *Draw your own routes* (click the customers in visiting order, see load and distance per route, and compare the plan with the savings and nearest-neighbour heuristics, the best search run and the best-known value; single depot, up to 120 customers; keyboard accessible).
