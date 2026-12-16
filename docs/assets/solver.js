@@ -151,6 +151,7 @@
       '<span class="meta">n ' + Math.min(...ns) + '–' + Math.max(...ns) + ' · ' + dep + '</span></button>';
   }).join('');
   const naturalCmp = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  const INST_PAGE = 20; let instPage = 0;
   function renderSetTable() {
     const S = SETS.find(x => x.id === openSet);
     document.querySelectorAll('#setCards .setcard').forEach(c => { const on = c.dataset.set === openSet; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
@@ -168,11 +169,20 @@
     $('instTable').classList.toggle('md', S.id === 'cordeau');
     $('instTable').querySelectorAll('th[data-sort]').forEach(th => { if (th.dataset.sort === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort'); });
     const cur = $('bench').value;
-    $('instTable').tBodies[0].innerHTML = rows.map(e => '<tr tabindex="0" data-name="' + e.name + '" aria-selected="' + (e.name === cur) + '"' + (e.name === cur ? ' class="sel"' : '') + '>' +
+    // long sets (X has 100 instances) are shown in pages of INST_PAGE rows, so the table never needs a long scroll
+    const pages = Math.max(1, Math.ceil(rows.length / INST_PAGE));
+    if (instPage === 'sel') { const k = rows.findIndex(e => e.name === cur); instPage = k < 0 ? 0 : Math.floor(k / INST_PAGE); }
+    instPage = Math.min(Math.max(0, instPage), pages - 1);
+    const shown = rows.slice(instPage * INST_PAGE, (instPage + 1) * INST_PAGE);
+    const pg = $('instPager'); pg.hidden = pages < 2;
+    if (pages > 1) pg.innerHTML = '<button type="button" class="small" data-page="' + (instPage - 1) + '"' + (instPage === 0 ? ' disabled' : '') + '>‹ Previous</button>' +
+      '<span class="small" aria-live="polite">' + (instPage * INST_PAGE + 1) + '–' + (instPage * INST_PAGE + shown.length) + ' of ' + rows.length + '</span>' +
+      '<button type="button" class="small" data-page="' + (instPage + 1) + '"' + (instPage === pages - 1 ? ' disabled' : '') + '>Next ›</button>';
+    $('instTable').tBodies[0].innerHTML = shown.map(e => '<tr tabindex="0" data-name="' + e.name + '" aria-selected="' + (e.name === cur) + '"' + (e.name === cur ? ' class="sel"' : '') + '>' +
       '<td>' + e.name + (e.limit ? ' <span title="route-duration limit">⏱</span>' : '') + '</td>' + tdc(e.n, 'num') + tdc(e.depots, 'num dcol') +
       '<td class="num' + (e.bksStatus === 'verified' ? '' : ' muted') + '" title="' + (e.bksNote || '').replace(/"/g, '&quot;') + '">' + bksText(e) + (e.bksStatus === 'verified' || e.bks == null ? '' : '*') + '</td></tr>').join('') ||
       '<tr><td colspan="4" class="small">No instance matches the filter.</td></tr>';
-    $('setNote').textContent = S.desc.charAt(0).toUpperCase() + S.desc.slice(1) + '. ' + rows.length + ' of ' + S.list.length + ' shown. BKS = best-known value' + (S.list.some(e => e.bks != null && e.bksStatus !== 'verified') ? '; * = secondary reference, not verified against a published table' : ' (verified)') + '. Click a row, or press Enter on it, to load the instance.';
+    $('setNote').textContent = S.desc.charAt(0).toUpperCase() + S.desc.slice(1) + '. ' + (rows.length === S.list.length ? 'All ' + rows.length + ' instances' : rows.length + ' of ' + S.list.length + ' instances match') + (pages > 1 ? ', ' + INST_PAGE + ' per page' : '') + '. BKS = best-known value' + (S.list.some(e => e.bks != null && e.bksStatus !== 'verified') ? '; * = secondary reference, not verified against a published table' : ' (verified)') + '. Click a row, or press Enter on it, to load the instance.';
   }
   function scrollToSelected() {
     const wrap = $('instTable').parentElement, tr = $('instTable').querySelector('tr.sel');
@@ -180,18 +190,20 @@
   }
   function openSetTable(id, keepScroll) {
     if (openSet !== id) { $('setFilter').value = ''; sizeBand = -1; }
+    if (!keepScroll) instPage = 'sel';
     openSet = id; renderSetTable(); if (!keepScroll) scrollToSelected();
   }
   $('setCards').addEventListener('click', e => {
     const c = e.target.closest('.setcard'); if (!c) return;
     if (openSet === c.dataset.set) { openSet = null; renderSetTable(); } else openSetTable(c.dataset.set);
   });
-  $('setFilter').addEventListener('input', () => renderSetTable());
-  $('sizeSeg').addEventListener('click', e => { const b = e.target.closest('[data-band]'); if (!b) return; sizeBand = +b.dataset.band; renderSetTable(); });
+  $('setFilter').addEventListener('input', () => { instPage = 0; renderSetTable(); });
+  $('sizeSeg').addEventListener('click', e => { const b = e.target.closest('[data-band]'); if (!b) return; sizeBand = +b.dataset.band; instPage = 0; renderSetTable(); });
+  $('instPager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (!b || b.disabled) return; instPage = +b.dataset.page; renderSetTable(); $('instTable').parentElement.scrollTop = 0; });
   $('instTable').tHead.addEventListener('click', e => {
     const th = e.target.closest('th[data-sort]'); if (!th) return;
     if (sortKey === th.dataset.sort) sortDir = -sortDir; else { sortKey = th.dataset.sort; sortDir = 1; }
-    renderSetTable();
+    instPage = 0; renderSetTable();
   });
   $('instTable').tBodies[0].addEventListener('click', e => {
     const tr = e.target.closest('tr[data-name]'); if (!tr) return;

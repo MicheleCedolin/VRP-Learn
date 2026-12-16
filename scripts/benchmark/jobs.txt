@@ -1,0 +1,32 @@
+sisr.cjs CMT1
+sisr.cjs CMT2
+sisr.cjs CMT3
+sisr.cjs CMT4
+sisr.cjs CMT5
+sisr.cjs X-n101-k25
+sisr.cjs X-n134-k13
+sisr.cjs X-n157-k13
+sisr.cjs X-n181-k23
+sisr.cjs X-n200-k36
+hgs.cjs CMT1
+hgs.cjs CMT2
+hgs.cjs CMT3
+hgs.cjs CMT4
+hgs.cjs CMT5
+hgs.cjs X-n101-k25
+hgs.cjs X-n134-k13
+hgs.cjs X-n157-k13
+hgs.cjs X-n181-k23
+hgs.cjs X-n200-k36
+exact.cjs A-n32-k5 60
+exact.cjs A-n33-k5 60
+exact.cjs A-n33-k6 60
+exact.cjs E-n22-k4 60
+exact.cjs E-n23-k3 60
+exact.cjs E-n33-k4 60
+exact.cjs P-n16-k8 60
+exact.cjs P-n19-k2 60
+exact.cjs P-n20-k2 60
+exact.cjs P-n21-k2 60
+exact.cjs P-n22-k2 60
+exact.cjs P-n23-k8 60

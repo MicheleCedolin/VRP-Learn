@@ -18,6 +18,8 @@ Planned as version 1.1.0 (teaching interface). The version number, the citation 
 - Link to the Microsoft Store listing ([9MT9JHJQV9R6](https://apps.microsoft.com/detail/9MT9JHJQV9R6)) in the README and in the Zenodo and citation metadata.
 - "Try an example" button and step-by-step replay of the best routes.
 - Anonymous usage counts with GoatCounter (page views and events such as solve started, solve finished, file downloaded; no cookies, no IP addresses stored). The privacy policy, the footer and the page's Content-Security-Policy are updated accordingly.
+- Performance page (`docs/performance.html`, linked from every footer): gap to the best-known values and run times of the default setting (SISR, Standard effort, 5 seeds) on CMT1 to CMT5 and five X instances, HGS-CVRP with the same time, and the exact model on 12 small instances. The scripts in `scripts/benchmark/` reproduce every number (`run.sh`, then `make_page.py`).
+- Instance table of a benchmark set: 20 rows per page with Previous and Next buttons and a "1–20 of 100" counter; filters and sorting start again at the first page, and opening the table shows the page that holds the loaded instance.
 
 ### Changed
 - Display name "VRP Solver" (title, header, installed app); repository, addresses and citation are unchanged.
@@ -27,6 +29,7 @@ Planned as version 1.1.0 (teaching interface). The version number, the citation 
 - Route replay caption: it now reads "time … (longest route) · total distance …". The clock ends at the longest route, so the old label "distance driven" showed the longest route, not the solution's cost.
 - Learn page, sections 1.1 and 3.1: the models are described as solved by the exact card with HiGHS for small instances (the old text said that no MILP solver was used). Section 5.1: the CROSS-exchange note now says that the Full preset also swaps segments of up to two customers. Section 2: the VRPTW row links to VRP Variants.
 - The family bar of the guide page links to VRP Variants, like the other pages.
+- Method runs are sized from a rate measured after a short warm-up, so a run takes close to its target time (with a 10-second target, runs on ten benchmark instances took 3.2 to 10.3 seconds before and 8.8 to 12.0 seconds after); the time estimate keeps a wider margin, and the start page states the size limits of the exact solver.
 
 ### Fixed
 - "Try an example" now opens the benchmark set that holds A-n32-k5 in the instance picker, instead of leaving the previously open set (for example X) highlighted.

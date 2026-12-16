@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRP Solver · Performance</title>
+<meta name="description" content="Performance of VRP Solver (VRP-Learn) on CVRPLIB instances: gap to the best known solutions and run times of the default setting and of the exact model, with scripts to reproduce every number.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1b1a17">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/family.css">
+<style>table.perf td,table.perf th{text-align:right;white-space:nowrap}table.perf td:first-child,table.perf th:first-child,table.perf td.l{text-align:left}table.perf tfoot td{font-weight:600}pre{overflow-x:auto}</style>
+</head>
+<body>
+<div class="fam-bar"><div class="fam-in"><a class="fam-home" href="https://michelecedolin.com/"><span class="fam-mono" aria-hidden="true">MC</span>Michele Cedolin</a><span class="fam-desk">Research software</span><div class="fam-apps" role="navigation" aria-label="Other tools"><a href="index.html" aria-current="page">VRP Solver</a><a href="https://michelecedolin.com/VRP-Variants/">VRP Variants</a><a href="https://michelecedolin.com/CLRP/">CLRP Solver</a><a href="https://michelecedolin.com/LLRP/">LLRP Solver</a><a href="https://michelecedolin.com/forecast-studio/">Forecast Studio</a></div></div></div>
+<nav>
+  <span class="brand fam-name"><svg class="fam-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 13 L5 9 L7 3.5 L11.5 6 Z M12 13 L19 10 L20 17 L14 19.5 Z"/><rect class="d" x="9.5" y="10.5" width="5" height="5"/></svg>VRP Solver</span>
+  <a href="index.html">Solver</a>
+  <a href="learn.html">Learn</a>
+  <a href="guide.html">Guide</a>
+  <a href="https://github.com/MicheleCedolin/VRP-Learn">GitHub</a>
+</nav>
+<main>
+<h1>Performance</h1>
+<p class="lead">How close does the solver come to the best known solutions, and how long does it take? This page reports a small benchmark of the solver page's default setting and of the exact model. Every number on it can be reproduced with the scripts in the repository.</p>
+
+<h2>What was measured</h2>
+<ul>
+<li><strong>Instances:</strong> ten CVRPLIB instances with 50 to 200 customers: CMT1 to CMT5 (Christofides, Mingozzi and Toth 1979) and five of the X set (Uchoa et al. 2017).</li>
+<li><strong>Setting:</strong> the solver page's default. SISR from the Clarke and Wright savings solution, Full operators, k = 12, the Standard effort (the iteration budget is sized on the machine with the page's own calibration to about 6 seconds of computing), five runs with seeds 1 to 5.</li>
+<li><strong>Engine:</strong> the same JavaScript code as the page (<code>assets/vrp.js</code> and <code>assets/methods.js</code>), run from Node.js instead of a browser tab.</li>
+<li><strong>Best known values:</strong> the values in the app's instance list, from CVRPLIB.</li>
+</ul>
+
+<!-- results:start -->
+<p class="small">Measured on 2026-12-16 on a cloud machine (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node.js v22.23.5), 3 runs at a time.</p>
+<h2 id="default">Default setting</h2>
+<p>Each instance was solved five times (seeds 1 to 5). Gap is the cost above the best known value, in percent. The last column is HGS-CVRP with the same time and seed 1.</p>
+<table class="perf"><thead><tr><th>Instance</th><th>Customers</th><th>Best known</th><th>Iterations</th><th>Mean gap %</th><th>Best gap %</th><th>Worst gap %</th><th>Mean time s</th><th>HGS-CVRP gap %</th></tr></thead><tbody>
+<tr><td>CMT1</td><td>50</td><td>525</td><td>770 927</td><td>0.32</td><td>0.00</td><td>1.60</td><td>6.6</td><td>0.00</td></tr>
+<tr><td>CMT2</td><td>75</td><td>835</td><td>657 863</td><td>0.46</td><td>0.00</td><td>1.09</td><td>6.2</td><td>0.00</td></tr>
+<tr><td>CMT3</td><td>100</td><td>826</td><td>423 555</td><td>0.15</td><td>0.15</td><td>0.17</td><td>5.4</td><td>0.00</td></tr>
+<tr><td>CMT4</td><td>150</td><td>1 028</td><td>535 633</td><td>0.65</td><td>0.40</td><td>0.94</td><td>6.3</td><td>0.00</td></tr>
+<tr><td>CMT5</td><td>199</td><td>1 291</td><td>416 355</td><td>1.77</td><td>1.34</td><td>2.19</td><td>6.0</td><td>0.02</td></tr>
+<tr><td>X-n101-k25</td><td>100</td><td>27 591</td><td>516 297</td><td>0.26</td><td>0.00</td><td>0.83</td><td>6.4</td><td>0.00</td></tr>
+<tr><td>X-n134-k13</td><td>133</td><td>10 916</td><td>743 921</td><td>0.25</td><td>0.02</td><td>0.57</td><td>6.7</td><td>0.28</td></tr>
+<tr><td>X-n157-k13</td><td>156</td><td>16 876</td><td>694 304</td><td>0.12</td><td>0.00</td><td>0.30</td><td>7.0</td><td>0.01</td></tr>
+<tr><td>X-n181-k23</td><td>180</td><td>25 569</td><td>503 288</td><td>0.24</td><td>0.20</td><td>0.30</td><td>6.5</td><td>0.10</td></tr>
+<tr><td>X-n200-k36</td><td>199</td><td>58 578</td><td>417 254</td><td>0.59</td><td>0.29</td><td>0.86</td><td>5.6</td><td>0.18</td></tr>
+</tbody><tfoot><tr><td>All 10 instances</td><td></td><td></td><td></td><td>0.48</td><td></td><td></td><td>6.3</td><td>0.06</td></tr></tfoot></table>
+<p>All 50 of the 50 solutions passed the feasibility check of the app.</p>
+<h2 id="exact">Solve exactly</h2>
+<p>The exact model (a mixed-integer program with capacity cuts, solved with HiGHS) on twelve small instances with 15 to 32 customers, with a limit of 60 seconds each. Lower bound is the best proven bound; when it equals the cost, the solution is optimal.</p>
+<table class="perf"><thead><tr><th>Instance</th><th>Customers</th><th>Best known</th><th>Cost found</th><th>Lower bound</th><th>Time s</th><th>Result</th></tr></thead><tbody>
+<tr><td>A-n32-k5</td><td>31</td><td>784</td><td>784</td><td>784</td><td>18.8</td><td class="l">optimal</td></tr>
+<tr><td>A-n33-k5</td><td>32</td><td>661</td><td>661</td><td>661</td><td>24.8</td><td class="l">optimal</td></tr>
+<tr><td>A-n33-k6</td><td>32</td><td>742</td><td>760</td><td>731</td><td>60.2</td><td class="l">time limit reached, 3.82 % from the bound</td></tr>
+<tr><td>E-n22-k4</td><td>21</td><td>375</td><td>375</td><td>375</td><td>0.8</td><td class="l">optimal</td></tr>
+<tr><td>E-n23-k3</td><td>22</td><td>569</td><td>569</td><td>569</td><td>0.8</td><td class="l">optimal</td></tr>
+<tr><td>E-n33-k4</td><td>32</td><td>835</td><td>835</td><td>835</td><td>6.9</td><td class="l">optimal</td></tr>
+<tr><td>P-n16-k8</td><td>15</td><td>450</td><td>450</td><td>450</td><td>2.7</td><td class="l">optimal</td></tr>
+<tr><td>P-n19-k2</td><td>18</td><td>212</td><td>212</td><td>212</td><td>2.1</td><td class="l">optimal</td></tr>
+<tr><td>P-n20-k2</td><td>19</td><td>216</td><td>216</td><td>216</td><td>2.4</td><td class="l">optimal</td></tr>
+<tr><td>P-n21-k2</td><td>20</td><td>211</td><td>211</td><td>211</td><td>1.5</td><td class="l">optimal</td></tr>
+<tr><td>P-n22-k2</td><td>21</td><td>216</td><td>216</td><td>216</td><td>2.2</td><td class="l">optimal</td></tr>
+<tr><td>P-n23-k8</td><td>22</td><td>529</td><td>529</td><td>529</td><td>44.9</td><td class="l">optimal</td></tr>
+</tbody></table>
+<p>11 of the 12 instances were solved to proven optimality within the limit.</p>
+<!-- results:end -->
+
+<h2 id="reproduce">How to reproduce</h2>
+<p>You need Node.js 18 or newer and Python 3. The script runs every line of <code>scripts/benchmark/jobs.txt</code>, three at a time, in about five minutes.</p>
+<pre><code>git clone https://github.com/MicheleCedolin/VRP-Learn
+cd VRP-Learn
+bash scripts/benchmark/run.sh
+python3 scripts/benchmark/make_page.py</code></pre>
+<p>The raw results, one line per run, are in <code>scripts/benchmark/results/results.jsonl</code>. One instance can also be run alone, for example <code>node scripts/benchmark/sisr.cjs CMT1</code>.</p>
+
+<h2>Limits of this benchmark</h2>
+<ul>
+<li>Five seeds on ten instances is a small sample. The mean gap is a guide, not a precise estimate.</li>
+<li>The iteration budget is sized to the speed of the machine, so a slower device does fewer iterations in the same time and can end with a larger gap.</li>
+<li>The methods in the browser engine are written for teaching and clarity. The table also shows HGS-CVRP, the reference solver that the page offers, with the same 6 seconds and one seed.</li>
+</ul>
+<p class="small">Developer: Michele Cedolin.</p>
+</main>
+<script src="assets/pwa.js"></script>
+<div class="fam-foot"><span class="fam-mono" aria-hidden="true">MC</span><span>Research software by <a href="https://michelecedolin.com/">Michele Cedolin</a></span><span class="fam-links"><a href="index.html">Solver</a><a href="learn.html">Learn</a><a href="guide.html">Guide</a><a href="performance.html">Performance</a><a href="https://github.com/MicheleCedolin/VRP-Learn">GitHub</a><a href="https://michelecedolin.com/">michelecedolin.com</a></span><span class="fam-contact">More questions? <a href="mailto:contact@michelecedolin.com">contact@michelecedolin.com</a></span><span class="fam-privacy">Anonymous usage counts only (<a href="privacy.html">GoatCounter</a>): no cookies, no personal data, no IP addresses stored.</span></div>
+</body>
+</html>
