@@ -34,6 +34,9 @@ Planned as version 1.1.0 (teaching interface). The version number, the citation 
 ### Fixed
 - "Try an example" now opens the benchmark set that holds A-n32-k5 in the instance picker, instead of leaving the previously open set (for example X) highlighted.
 
+### Security
+- KaTeX, used only at build time to typeset the formulas of the Learn page, updated from 0.16.47 to 0.18.2 (advisory GHSA-238p-pmpm-9mq7, low severity). The published site runs no KaTeX code, so visitors were not exposed. The formulas were rendered again (the new version only renames internal classes, for example `strut` to `katex-strut`) and the bundled style sheet `docs/assets/katex/katex.min.css` was replaced to match; the fonts are unchanged.
+
 ## [1.0.0] - 2026-12-07
 
 First public release. Earlier development builds (tagged V1.1.0 to V1.6.0 on GitHub during development) are merged into this release and are not supported versions; the full history remains in the repository.
